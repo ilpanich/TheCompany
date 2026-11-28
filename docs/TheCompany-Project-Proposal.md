@@ -9,20 +9,21 @@
 
 ## Purpose
 
-TheCompany is a fork of Open Space that turns its pixel-art office into a company of coding agents. The operator, represented as the boss, creates offices, assigns crew members roles and competencies, and follows work across teams on a shared Kanban board. Crew members can use different coding agents or models, while one host-level scheduler manages access to local inference capacity.
+TheCompany is a fork of Open Space that turns its pixel-art office into a company of coding agents. The operator, represented as the boss, creates offices, assigns crew members roles and competencies, and follows work across teams and parallel projects on a shared Kanban board. Crew members can use different coding agents or models, while one host-level scheduler manages access to local inference capacity.
 
 The fork retains the recognizable office, crew avatars, break room, and automation room. It reuses the React/TypeScript frontend where practical, replaces Electron with Tauri 2, and moves backend responsibilities into Rust. The [GitHub fork](https://github.com/ilpanich/TheCompany) starts from [Open Space 1.37.6](https://github.com/Fantomiald/open-space/commit/e8078aa6678021e993fb06afdb1c37ff1a5c49fa).
 
 ## How work moves through the company
 
 - **Company and offices.** The boss creates named offices, assigns crew members, designates office leaders, and associates projects with each office. The company board can be filtered by office, project or assignee.
+- **Projects.** The boss can create multiple projects and run them in parallel. Every card belongs to one project and keeps that association during office handoffs. Each project can involve a different set of offices. Show all active projects on the company board, or filter the same office columns to a single project.
 - **Crew.** A crew profile defines its role, competencies, preferred agent and model, working directories, and permission profile. A worker can claim a queued job in their office when they are free and have the required skills. The boss can assign or reassign jobs across the company, and each office leader can do so within their own office.
 - **Kanban.** Each office has its own column. A request visits only the offices involved in its workflow and can skip any intervening columns. Each card records the current office, required skills, acceptance criteria, assignee, status, comments, and links to sessions, worktrees, diffs or artifacts. A handoff records what was completed, what remains, and which office takes over. Crew can publish results to cards through a narrow, card-scoped interface where provider rules allow it.
-- **Office capacity.** Each column's work-in-progress limit equals the number of workers in that office. Queued cards can wait in the column. Each worker can have one active job at a time. Manual assignment can reserve a queued card for a worker, and the job starts when the worker is free and the column has capacity. The runtime checks and updates the claim or start atomically to prevent double claims and enforce the limit.
+- **Office capacity.** Each column's work-in-progress limit equals the number of workers in that office and applies across all projects. A project filter changes the cards shown. The office still counts all active jobs toward its limit. Queued cards can wait in the column. Each worker can have one active job at a time. Manual assignment can reserve a queued card for a worker, and the job starts when the worker is free and the column has capacity. The runtime checks and updates the claim or start atomically to prevent double claims and enforce the limit.
 - **Break room.** Keep the visual room and the existing idea of parking a session. A parked session retains its conversation and can resume without holding an inference slot.
 - **Automation room.** Keep the room as the place to inspect triggers, queued runs, and outcomes. Start with manual runs and a scheduled trigger for an eligible provider. Add webhook parity after the core runtime is in place. Provider eligibility is enforced for each run.
 
-A first demonstration uses Engineering, Design, and Quality. A free developer with the required skills claims a card in Engineering, works in an isolated Git worktree, and attaches the diff. The card moves directly to Quality, skipping Design. A free, qualified reviewer can claim it, or the boss or Quality lead can assign it. The reviewer returns findings on the same card.
+A first demonstration uses Engineering, Design, and Quality. A free developer with the required skills claims a card in Engineering, works in an isolated Git worktree, and attaches the diff. The card moves directly to Quality, skipping Design. A free, qualified reviewer can claim it, or the boss or Quality lead can assign it. The reviewer returns findings on the same card. In parallel, a second project can progress in Design while the first is in Quality. If both need Quality at once, its workers and queue are shared across the two projects.
 
 ## Proposed architecture
 
@@ -31,7 +32,7 @@ A first demonstration uses Engineering, Design, and Quality. A free developer wi
 | React, TypeScript and Vite | Pixel-art room renderer, crew customization, session views, company navigation, and Kanban UI. Keep useful upstream components and layouts. |
 | Tauri 2 | Desktop lifecycle and a typed bridge. Use commands for requests and channels for streamed session updates. Scope capabilities to trusted UI contexts. |
 | Rust runtime | Session supervision, provider adapters, workspace boundaries, Git worktrees, office routing, atomic job claims and capacity checks, inference scheduling, and automation. Run the runtime independently of the Tauri UI in tests. |
-| SQLite | Persist offices, memberships, leaders, cards, required skills, assignments, handoff history, run state, model-host settings, and references to provider sessions. Keep provider credentials in the provider's own store or an OS credential store where applicable. |
+| SQLite | Persist projects, offices, memberships, leaders, project-linked cards, required skills, assignments, handoff history, run state, model-host settings, and references to provider sessions. Keep provider credentials in the provider's own store or an OS credential store where applicable. |
 | Inference servers | Serve model requests independently of the UI. Use the existing llama.cpp router first, then validate FreeToken and a remote OpenAI-compatible endpoint. |
 
 Start by opening the existing UI in Tauri against the upstream local server. Put frontend transport behind an interface so Rust can replace the server incrementally. Port one full session lifecycle first: start, stream, handle permissions, cancel, and resume. Use a common set of events for the UI and expose provider-specific capabilities explicitly. Keep imported upstream data intact and decide migration compatibility after inspecting its formats.
@@ -53,7 +54,7 @@ Model accounts, provider credentials and limits remain per user. Provider capabi
 
 ## Local model scheduling
 
-Track capacity per inference host or shared GPU pool. Two endpoints on the same RTX 5070 must share the same limit. Define two independent settings:
+Track capacity per inference host or shared GPU pool. Two endpoints on the same RTX 5070 must share the same limit. Inference capacity is shared across projects. Define two independent settings:
 
 - **Resident-model limit.** How many distinct model instances may be loaded at once. Set this to **one** on the initial RTX 5070 setup. Keep the existing llama.cpp router's `--models-max 1` as the runtime limit.
 - **Inference concurrency.** How many requests may run concurrently on that host or model. Allow several open sessions on the same model. They can generate concurrently up to the configured capacity, and queue when it is exhausted.
@@ -68,15 +69,16 @@ Use server-side residency controls where available, and route managed traffic th
 | --- | --- |
 | **0 · Establish the fork** | The GitHub fork is in place and its upstream baseline is recorded. Keep the existing build runnable. Inventory reused components, fonts, icons, and sprites. Capture the current room and session flows for comparison. |
 | **1 · Validate the Rust migration** | Open the inherited office in Tauri on Linux. Complete a session through the Rust backend, including cancellation and resume. Add adapter contract tests using fixture events and verify one signed-in run manually. |
-| **2 · Prove the company workflow** | Ship office columns, crew profiles, skill-based claims, manual assignment, and headcount-based capacity. Demonstrate a cross-office handoff that skips an unrelated column. Run OpenCode against the existing llama.cpp router. Demonstrate same-model sharing, queued switching, and cancellation on the RTX 5070. Preserve the break room and automation room. |
+| **2 · Prove the company workflow** | Ship office columns, crew profiles, skill-based claims, manual assignment, and headcount-based capacity. Demonstrate two projects progressing in parallel and a cross-office handoff that skips an unrelated column. Run OpenCode against the existing llama.cpp router. Demonstrate same-model sharing, queued switching, and cancellation on the RTX 5070. Preserve the break room and automation room. |
 | **3 · Complete the initial provider set** | Validate subscription-backed Codex and interactive Antigravity, FreeToken, and a remote inference endpoint. Test provider restrictions at dispatch and add a scheduled run for an eligible agent. Build the Linux package and verify notices and credentials handling before release. |
 
 The first usable version should pass these checks:
 
 - A fresh Linux install opens the inherited office UI and supports creating offices, assigning crew roles, and designating office leaders. Each office has one Kanban column.
-- A card moves directly between the offices it needs, skipping unrelated columns. Its assignment history, comments, and linked diff survive a restart.
+- Two projects progress concurrently through different sets of offices. The project filter keeps each project's cards and handoffs together.
+- A card moves directly between the offices it needs, skipping unrelated columns. Its project, assignment history, comments, and linked diff survive a restart.
 - A free member with the required skills can claim a queued job in their office. Busy members and members missing a required skill cannot self-claim it. The boss can assign jobs company-wide, and an office leader can assign jobs within their own office.
-- An office with two workers can run at most two jobs. A third job stays queued even if manually assigned. If two eligible workers try to claim the same job at once, only one succeeds.
+- An office with two workers can run at most two jobs across all projects. If each worker is active on a different project, a third job stays queued even if manually assigned or the board is filtered to one project. If two eligible workers try to claim the same job at once, only one succeeds.
 - Two sessions can use the same loaded model. A request for another model queues at the one-model limit. Cancelling or failing a run releases capacity and permits the next eligible request.
 - Codex and Antigravity each complete an interactive run under a signed-in subscription without an API key. A scheduled Antigravity run under consumer sign-in is rejected before dispatch.
 - A parked session resumes from the break room. An eligible scheduled run and its outcome are visible in the automation room.

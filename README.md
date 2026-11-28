@@ -10,6 +10,7 @@ TheCompany is a Linux-first, local-first fork of [Open Space](https://github.com
 
 ## What we're building
 
+- **Parallel projects.** Each project has its own cards and handoffs. Follow a project on its own or view all projects on the company board. Projects share worker and inference capacity.
 - **A company-wide Kanban board.** Every office has a column. A request moves through the offices it needs and can skip intervening columns.
 - **Skill-based job pickup.** Free workers can claim queued jobs in their own office when they have the required skills. The boss can assign jobs across the company, and office leaders can assign jobs within their own office.
 - **Capacity based on headcount.** Each office can have as many active jobs as it has workers. Additional jobs wait in its column.
@@ -17,7 +18,7 @@ TheCompany is a Linux-first, local-first fork of [Open Space](https://github.com
 - **Configurable inference capacity.** Multiple sessions can share one loaded model. Each host can limit how many models are loaded and how many requests run concurrently.
 - **A Tauri desktop app with a Rust backend.** Reuse the React and TypeScript frontend, including the office graphics, break room, and automation room.
 
-The first milestone is a cross-office handoff that skips an unrelated office, alongside a local model queue that can serve several sessions on one loaded model.
+An early milestone is to run two projects in parallel, demonstrate a cross-office handoff that skips an unrelated office, and serve several sessions on one loaded local model.
 
 ## Run the current fork
 

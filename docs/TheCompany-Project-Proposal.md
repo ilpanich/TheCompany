@@ -1,0 +1,90 @@
+# TheCompany
+
+## Project proposal
+
+**Status** · Draft for kickoff  
+**Upstream** · [Fantomiald/open-space](https://github.com/Fantomiald/open-space)  
+**Initial target** · Linux desktop, local-first, single operator  
+**Proposed license** · MIT, with upstream and third-party notices preserved
+
+## Purpose
+
+TheCompany is a fork of Open Space that turns its pixel-art office into a company of coding agents. The operator, represented as the boss, creates offices, assigns crew members roles and competencies, and follows work across teams on a shared Kanban board. Crew members can use different coding agents or models, while one host-level scheduler manages access to local inference capacity.
+
+The fork retains the recognizable office, crew avatars, break room, and automation room. It reuses the React/TypeScript frontend where practical, replaces Electron with Tauri 2, and moves backend responsibilities into Rust. The [GitHub fork](https://github.com/ilpanich/TheCompany) starts from [Open Space 1.37.6](https://github.com/Fantomiald/open-space/commit/e8078aa6678021e993fb06afdb1c37ff1a5c49fa).
+
+## How work moves through the company
+
+- **Company and offices.** The boss creates named offices, assigns crew members, designates office leaders, and associates projects with each office. The company board can be filtered by office, project or assignee.
+- **Crew.** A crew profile defines its role, competencies, preferred agent and model, working directories, and permission profile. A worker can claim a queued job in their office when they are free and have the required skills. The boss can assign or reassign jobs across the company, and each office leader can do so within their own office.
+- **Kanban.** Each office has its own column. A request visits only the offices involved in its workflow and can skip any intervening columns. Each card records the current office, required skills, acceptance criteria, assignee, status, comments, and links to sessions, worktrees, diffs or artifacts. A handoff records what was completed, what remains, and which office takes over. Crew can publish results to cards through a narrow, card-scoped interface where provider rules allow it.
+- **Office capacity.** Each column's work-in-progress limit equals the number of workers in that office. Queued cards can wait in the column. Each worker can have one active job at a time. Manual assignment can reserve a queued card for a worker, and the job starts when the worker is free and the column has capacity. The runtime checks and updates the claim or start atomically to prevent double claims and enforce the limit.
+- **Break room.** Keep the visual room and the existing idea of parking a session. A parked session retains its conversation and can resume without holding an inference slot.
+- **Automation room.** Keep the room as the place to inspect triggers, queued runs, and outcomes. Start with manual runs and a scheduled trigger for an eligible provider. Add webhook parity after the core runtime is in place. Provider eligibility is enforced for each run.
+
+A first demonstration uses Engineering, Design, and Quality. A free developer with the required skills claims a card in Engineering, works in an isolated Git worktree, and attaches the diff. The card moves directly to Quality, skipping Design. A free, qualified reviewer can claim it, or the boss or Quality lead can assign it. The reviewer returns findings on the same card.
+
+## Proposed architecture
+
+| Component | Responsibility |
+| --- | --- |
+| React, TypeScript and Vite | Pixel-art room renderer, crew customization, session views, company navigation, and Kanban UI. Keep useful upstream components and layouts. |
+| Tauri 2 | Desktop lifecycle and a typed bridge. Use commands for requests and channels for streamed session updates. Scope capabilities to trusted UI contexts. |
+| Rust runtime | Session supervision, provider adapters, workspace boundaries, Git worktrees, office routing, atomic job claims and capacity checks, inference scheduling, and automation. Run the runtime independently of the Tauri UI in tests. |
+| SQLite | Persist offices, memberships, leaders, cards, required skills, assignments, handoff history, run state, model-host settings, and references to provider sessions. Keep provider credentials in the provider's own store or an OS credential store where applicable. |
+| Inference servers | Serve model requests independently of the UI. Use the existing llama.cpp router first, then validate FreeToken and a remote OpenAI-compatible endpoint. |
+
+Start by opening the existing UI in Tauri against the upstream local server. Put frontend transport behind an interface so Rust can replace the server incrementally. Port one full session lifecycle first: start, stream, handle permissions, cancel, and resume. Use a common set of events for the UI and expose provider-specific capabilities explicitly. Keep imported upstream data intact and decide migration compatibility after inspecting its formats.
+
+The packaged MVP uses the Rust backend and the user's installed agent CLIs. If automations need to continue after the desktop app exits, run the Rust scheduler as a separate per-user service. Until then, document that schedules require the app to be running.
+
+Treat streaming output, attachments, and upstream mods as untrusted content. Keep them isolated from privileged Tauri commands. Rust owns subprocess launches and filesystem checks. Bind any local control endpoint to loopback by default. See [Tauri commands and channels](https://v2.tauri.app/develop/calling-rust/) and [Tauri capabilities](https://v2.tauri.app/security/capabilities/).
+
+## Agent and subscription support
+
+| Agent | Proposed integration | First-release boundary |
+| --- | --- | --- |
+| Claude Code | Use the official, unmodified local CLI. Users sign in through Claude Code with their own subscription. | Preserve interactive sessions. Confirm applicable terms before enabling scheduled subscription-backed runs. [Anthropic guidance](https://code.claude.com/docs/en/legal-and-compliance) |
+| Codex | Launch the official Codex App Server locally and use Codex-managed ChatGPT sign-in. | Subscription access is a requirement. Recheck eligibility and use the approved integration path before any commercial or hosted offering. [Codex App Server](https://learn.chatgpt.com/docs/app-server) · [Sign in with ChatGPT](https://learn.chatgpt.com/cookbook/articles/sign-in-with-chatgpt) |
+| Google Antigravity | Launch the official `agy acp` subprocess and let it manage Google sign-in. | Consumer subscriptions are for sessions the user drives directly. Keep scheduled jobs, automated dispatch, and prompts generated by other agents out of this mode. A Kanban card can hold context and link to the interactive session. [Google ACP docs](https://antigravity.google/docs/cli/acp/) · [Terms](https://www.antigravity.google/terms) · [Maintainer clarification](https://github.com/google-antigravity/antigravity-cli/issues/1493) |
+| OpenCode | Launch `opencode acp` and configure it to use llama.cpp, FreeToken, or a remote OpenAI-compatible endpoint. | Treat OpenCode as the coding agent and the inference server as its backend. Preserve local, offline execution when the model and required tools are installed locally. [OpenCode ACP](https://opencode.ai/docs/cli/acp/) · [Provider configuration](https://opencode.ai/docs/providers/) · [FreeToken quick start](https://github.com/FlashML-org/FreeToken/blob/main/docs/quickstart.md) |
+
+Model accounts, provider credentials and limits remain per user. Provider capability checks apply at dispatch time, including when a card is reassigned or a trigger fires. A failed local run must never silently fall back to a cloud model.
+
+## Local model scheduling
+
+Track capacity per inference host or shared GPU pool. Two endpoints on the same RTX 5070 must share the same limit. Define two independent settings:
+
+- **Resident-model limit.** How many distinct model instances may be loaded at once. Set this to **one** on the initial RTX 5070 setup. Keep the existing llama.cpp router's `--models-max 1` as the runtime limit.
+- **Inference concurrency.** How many requests may run concurrently on that host or model. Allow several open sessions on the same model. They can generate concurrently up to the configured capacity, and queue when it is exhausted.
+
+Grant capacity to running inference requests and release it when generation ends. A request for another model waits visibly until the active model drains. Stop admitting new requests to that model when a switch is due, so repeated work cannot starve the queue. Confirm the next model is ready before dispatch, and reconcile leases on cancellation, failure, or restart. Keep queued work blocked or retryable when the host is unavailable.
+
+Use server-side residency controls where available, and route managed traffic through the scheduler or an inference gateway so independent sessions cannot bypass admission control. For an externally managed server, TheCompany can limit its own traffic. Actual residency and eviction depend on that server's controls. [llama.cpp server reference](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
+
+## Delivery milestones
+
+| Milestone | Outcome |
+| --- | --- |
+| **0 · Establish the fork** | The GitHub fork is in place and its upstream baseline is recorded. Keep the existing build runnable. Inventory reused components, fonts, icons, and sprites. Capture the current room and session flows for comparison. |
+| **1 · Validate the Rust migration** | Open the inherited office in Tauri on Linux. Complete a session through the Rust backend, including cancellation and resume. Add adapter contract tests using fixture events and verify one signed-in run manually. |
+| **2 · Prove the company workflow** | Ship office columns, crew profiles, skill-based claims, manual assignment, and headcount-based capacity. Demonstrate a cross-office handoff that skips an unrelated column. Run OpenCode against the existing llama.cpp router. Demonstrate same-model sharing, queued switching, and cancellation on the RTX 5070. Preserve the break room and automation room. |
+| **3 · Complete the initial provider set** | Validate subscription-backed Codex and interactive Antigravity, FreeToken, and a remote inference endpoint. Test provider restrictions at dispatch and add a scheduled run for an eligible agent. Build the Linux package and verify notices and credentials handling before release. |
+
+The first usable version should pass these checks:
+
+- A fresh Linux install opens the inherited office UI and supports creating offices, assigning crew roles, and designating office leaders. Each office has one Kanban column.
+- A card moves directly between the offices it needs, skipping unrelated columns. Its assignment history, comments, and linked diff survive a restart.
+- A free member with the required skills can claim a queued job in their office. Busy members and members missing a required skill cannot self-claim it. The boss can assign jobs company-wide, and an office leader can assign jobs within their own office.
+- An office with two workers can run at most two jobs. A third job stays queued even if manually assigned. If two eligible workers try to claim the same job at once, only one succeeds.
+- Two sessions can use the same loaded model. A request for another model queues at the one-model limit. Cancelling or failing a run releases capacity and permits the next eligible request.
+- Codex and Antigravity each complete an interactive run under a signed-in subscription without an API key. A scheduled Antigravity run under consumer sign-in is rejected before dispatch.
+- A parked session resumes from the break room. An eligible scheduled run and its outcome are visible in the automation room.
+
+## Licensing and release decisions
+
+Retain the upstream MIT text and both copyright notices for **VibesMoney** and **Fantomiald** in source and distributed copies containing upstream code. Credit Open Space and its predecessor, `bureau-des-agents`. Carry the applicable OFL notices for the bundled fonts and ISC notice for Lucide. Replace the upstream fan-reference outfits and mascots with original assets before publication unless their rights are confirmed. Verify redistribution rights separately before bundling any executable or model weights. [Upstream license](https://github.com/Fantomiald/open-space/blob/main/LICENSE) · [Upstream credits](https://github.com/Fantomiald/open-space#credits)
+
+Use **TheCompany** as the working title and develop original branding. The name has no trademark clearance yet. Before public release, check similar marks in Italy and the EU, starting with downloadable software and extending to hosted services if those enter scope. [EUIPO availability guidance](https://www.euipo.europa.eu/en/trade-marks/before-applying/availability) · [TMview](https://www.tmdn.org/tmview/)
+
+The proposed defaults for kickoff are **MIT, Linux-first, local and single-operator, and user-installed provider CLIs**. Revisit cross-platform packaging, compatibility with existing Open Space data, and service startup after the first end-to-end workflow is proven.

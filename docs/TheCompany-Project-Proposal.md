@@ -19,7 +19,14 @@ The fork retains the recognizable office, crew avatars, break room, and automati
 2. **Create offices.** Name each office, define its responsibilities, and add an optional working-hours override. Each office becomes a column on the company Kanban board.
 3. **Hire agents.** For each office, choose a role from the built-in catalog or create an agent from scratch. Review the agent’s CV before hiring. Show its responsibilities, skills and sources, supported providers, required tools and permissions, and any setup still needed. Choose a provider and model at hire time. Save a versioned copy of the role profile with each hire so catalog changes can be reviewed before adoption.
 
-Start with a small catalog of original CVs for software development, quality assurance, planning, and defensive security review. Curate skills by role against maintained official sources and small evaluation tasks. Record each skill’s source, pinned version, license, runtime compatibility, and required access. For example, a Cloudflare-focused security reviewer can use relevant [Cloudflare skills](https://github.com/cloudflare/skills), where applicable, together with [official WAF guidance](https://developers.cloudflare.com/waf/managed-rules/) for reviewing configurations and suggesting hardening. Hiring previews tool requirements. Credentials and write access are configured separately.
+Start with a small catalog of original CVs for software development (backend, frontend, embedded, MCU) with different languages (mainly Rust, Java, Python, Typescript, C/C++), SW & Enterprise architect, DevOps (sysadmin, DB admin, ...), design , marketing,quality assurance, planning, and defensive security. Curate skills by role against maintained official sources and small evaluation tasks. Record each skill’s source, pinned version, license, runtime compatibility, and required access. For example, a Cloudflare-focused security reviewer can use relevant [Cloudflare skills](https://github.com/cloudflare/skills), where applicable, together with [official WAF guidance](https://developers.cloudflare.com/waf/managed-rules/) for reviewing configurations and suggesting hardening. Hiring previews tool requirements. Credentials and write access are configured separately.
+Agents could have different seniority and seniority could be also related to the model used by the agent (top rank frontier models have the highest seniority, local simple models the lowest).
+
+## Project kickoff
+Project kickoff is different between green- and brown- field projects:
+- **Greenfield** projects will start with a session discussion involving all the useful agents to discuss and draft the project.
+- **Brownfield** projects starts with the existing code exploration and then the kickoff of the next phase.
+The Company Boss selects the employees to be involved in the kickoff meeting or project exploration before starting them.
 
 ## What to reuse from Paperclip
 
@@ -34,6 +41,7 @@ Use Paperclip as a design reference for organization charts and reporting lines,
 - **Office capacity.** Each column's work-in-progress limit equals the number of workers in that office and applies across all projects. A project filter changes the cards shown. The office still counts all active jobs toward its limit. Queued cards can wait in the column. Each worker can have one active job at a time. Manual assignment can reserve a queued card for a worker, and the job starts when the worker is free and the column has capacity. The runtime checks and updates the claim or start atomically to prevent double claims and enforce the limit.
 - **Break room.** Keep the visual room and the existing idea of parking a session. A parked session retains its conversation and can resume without holding an inference slot.
 - **Automation room.** Keep the room as the place to inspect triggers, queued runs, and outcomes. Start with manual runs and a scheduled trigger for an eligible provider. Add webhook parity after the core runtime is in place. Provider eligibility is enforced for each run.
+- **Archive.** Is the graphic representation of the agents memory (SQLLite and SAGE).
 
 A first demonstration uses Engineering, Design, and Quality. A free developer with the required skills claims a card in Engineering, works in an isolated Git worktree, and attaches the diff. The card moves directly to Quality, skipping Design. A free, qualified reviewer can claim it, or the boss or Quality lead can assign it. The reviewer returns findings on the same card. In parallel, a second project can progress in Design while the first is in Quality. If both need Quality at once, its workers and queue are shared across the two projects.
 

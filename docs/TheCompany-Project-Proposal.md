@@ -13,6 +13,18 @@ TheCompany is a fork of Open Space that turns its pixel-art office into a compan
 
 The fork retains the recognizable office, crew avatars, break room, and automation room. It reuses the React/TypeScript frontend where practical, replaces Electron with Tauri 2, and moves backend responsibilities into Rust. The [GitHub fork](https://github.com/ilpanich/TheCompany) starts from [Open Space 1.37.6](https://github.com/Fantomiald/open-space/commit/e8078aa6678021e993fb06afdb1c37ff1a5c49fa).
 
+## Initial setup and hiring
+
+1. **Create the boss.** First-run setup creates the human operator’s profile and avatar. The boss can create offices and projects, designate office leaders, and set company working hours.
+2. **Create offices.** Name each office, define its responsibilities, and add an optional working-hours override. Each office becomes a column on the company Kanban board.
+3. **Hire agents.** For each office, choose a role from the built-in catalog or create an agent from scratch. Review the agent’s CV before hiring. Show its responsibilities, skills and sources, supported providers, required tools and permissions, and any setup still needed. Choose a provider and model at hire time. Save a versioned copy of the role profile with each hire so catalog changes can be reviewed before adoption.
+
+Start with a small catalog of original CVs for software development, quality assurance, planning, and defensive security review. Curate skills by role against maintained official sources and small evaluation tasks. Record each skill’s source, pinned version, license, runtime compatibility, and required access. For example, a Cloudflare-focused security reviewer can use relevant [Cloudflare skills](https://github.com/cloudflare/skills), where applicable, together with [official WAF guidance](https://developers.cloudflare.com/waf/managed-rules/) for reviewing configurations and suggesting hardening. Hiring previews tool requirements. Credentials and write access are configured separately.
+
+## What to reuse from Paperclip
+
+Use Paperclip as a design reference for organization charts and reporting lines, reusable team and skill templates, agent adapter boundaries, and auditable run history. Its task-driven wakeups are also a useful reference for making eligible workers available when work arrives. TheCompany’s Rust runtime owns office routing, claims, schedules, and capacity. A separate Paperclip server adds little to the MVP. Prefer a Rust implementation of these patterns. If a concrete snippet, test, or template is worth copying, record its exact source, revision, and license first. Verify third-party templates and their included skills individually. [Paperclip](https://github.com/paperclipai/paperclip) · [Team catalog](https://docs.paperclip.ing/guides/org/team-catalog/)
+
 ## How work moves through the company
 
 - **Company and offices.** The boss creates named offices, assigns crew members, designates office leaders, and associates projects with each office. The company board can be filtered by office, project or assignee.
@@ -32,7 +44,7 @@ A first demonstration uses Engineering, Design, and Quality. A free developer wi
 | React, TypeScript and Vite | Pixel-art room renderer, crew customization, session views, company navigation, and Kanban UI. Keep useful upstream components and layouts. |
 | Tauri 2 | Desktop lifecycle and a typed bridge. Use commands for requests and channels for streamed session updates. Scope capabilities to trusted UI contexts. |
 | Rust runtime | Session supervision, provider adapters, workspace boundaries, Git worktrees, office routing, atomic job claims and capacity checks, inference scheduling, and automation. Run the runtime independently of the Tauri UI in tests. |
-| SQLite | Persist projects, offices, memberships, leaders, project-linked cards, required skills, assignments, handoff history, run state, model-host settings, and references to provider sessions. Keep provider credentials in the provider's own store or an OS credential store where applicable. |
+| SQLite | Persist projects, offices, memberships, leaders, hired profiles, working hours, restart checkpoints, project-linked cards, required skills, assignments, handoff history, run state, model-host settings, and references to provider sessions. Keep provider credentials in the provider's own store or an OS credential store where applicable. |
 | Inference servers | Serve model requests independently of the UI. Use the existing llama.cpp router first, then validate FreeToken and a remote OpenAI-compatible endpoint. |
 
 Start by opening the existing UI in Tauri against the upstream local server. Put frontend transport behind an interface so Rust can replace the server incrementally. Port one full session lifecycle first: start, stream, handle permissions, cancel, and resume. Use a common set of events for the UI and expose provider-specific capabilities explicitly. Keep imported upstream data intact and decide migration compatibility after inspecting its formats.
@@ -52,6 +64,18 @@ Treat streaming output, attachments, and upstream mods as untrusted content. Kee
 
 Model accounts, provider credentials and limits remain per user. Provider capability checks apply at dispatch time, including when a card is reassigned or a trigger fires. A failed local run must never silently fall back to a cloud model.
 
+## Planning and memory integrations
+
+**GSD Core.** Let each project opt in to a pinned release of `@opengsd/gsd-core` through its official installer for the selected agent runtime. Begin with planning and verification. Keep GSD artifacts in the project workspace and link them to the relevant cards. TheCompany owns card assignment and office capacity. If execution waves are added later, any work admitted by TheCompany must use its normal capacity checks and provider eligibility rules. [GSD Core](https://github.com/open-gsd/gsd-core)
+
+**Sage.** Connect to a configured local Sage node. Use MCP for compatible agent sessions and evaluate the signed REST API for Rust-managed writes and recall. Scope memory by project and agent identity. Store work summaries and recall references in Sage. Keep card ownership, schedule state and restart checkpoints in SQLite so closing or reopening an office does not depend on semantic recall. Keep credentials and full transcripts out of checkpoints. [Sage](https://github.com/l33tdawg/sage)
+
+## Working hours and shift changes
+
+Use a company schedule with an explicit time zone and optional office overrides. The boss can end a shift early and reopen it manually. At close, stop new claims and automated starts for the affected offices. Scheduled work waits for the next eligible opening. Allow active turns to reach a safe stopping point within a bounded grace period. If a turn cannot finish in time, request cancellation through the provider and preserve its worktree and last known state.
+
+Before an agent leaves, save a restart checkpoint with its project, card, session reference, worktree, completed work, pending approvals or blockers, and next step. Persist it locally and sync a scoped summary to Sage. If Sage is unavailable, retain the checkpoint locally and show that sync is pending. Mark the agent off duty after its run ends, release its inference capacity, and keep the card paused with its assignee. Reopening restores the saved context and checks capacity and provider rules before work resumes. Interactive-only providers still require the user to drive the next session. For an interrupted turn, show the last confirmed state and require review if continuation is ambiguous.
+
 ## Local model scheduling
 
 Track capacity per inference host or shared GPU pool. Two endpoints on the same RTX 5070 must share the same limit. Inference capacity is shared across projects. Define two independent settings:
@@ -69,12 +93,13 @@ Use server-side residency controls where available, and route managed traffic th
 | --- | --- |
 | **0 · Establish the fork** | The GitHub fork is in place and its upstream baseline is recorded. Keep the existing build runnable. Inventory reused components, fonts, icons, and sprites. Capture the current room and session flows for comparison. |
 | **1 · Validate the Rust migration** | Open the inherited office in Tauri on Linux. Complete a session through the Rust backend, including cancellation and resume. Add adapter contract tests using fixture events and verify one signed-in run manually. |
-| **2 · Prove the company workflow** | Ship office columns, crew profiles, skill-based claims, manual assignment, and headcount-based capacity. Demonstrate two projects progressing in parallel and a cross-office handoff that skips an unrelated column. Run OpenCode against the existing llama.cpp router. Demonstrate same-model sharing, queued switching, and cancellation on the RTX 5070. Preserve the break room and automation room. |
+| **2 · Prove the company workflow** | Ship boss-first onboarding, office columns, catalog and custom hiring, skill-based claims, manual assignment, and headcount-based capacity. Demonstrate two projects progressing in parallel and a cross-office handoff that skips an unrelated column. Run OpenCode against the existing llama.cpp router. Demonstrate same-model sharing, queued switching, and cancellation on the RTX 5070. Preserve the break room and automation room. |
 | **3 · Complete the initial provider set** | Validate subscription-backed Codex and interactive Antigravity, FreeToken, and a remote inference endpoint. Test provider restrictions at dispatch and add a scheduled run for an eligible agent. Build the Linux package and verify notices and credentials handling before release. |
+| **4 · Plan, remember, and resume work** | Validate GSD Core planning and verification in a project. Connect Sage and demonstrate scoped recall after a shift ends. Exercise the local checkpoint fallback with Sage offline and verify that interactive-only agents resume with operator input. |
 
 The first usable version should pass these checks:
 
-- A fresh Linux install opens the inherited office UI and supports creating offices, assigning crew roles, and designating office leaders. Each office has one Kanban column.
+- A fresh Linux install creates the boss first, then offices. The boss can preview a catalog CV, hire that agent or create a custom one, and appoint an office leader. Each office has one Kanban column.
 - Two projects progress concurrently through different sets of offices. The project filter keeps each project's cards and handoffs together.
 - A card moves directly between the offices it needs, skipping unrelated columns. Its project, assignment history, comments, and linked diff survive a restart.
 - A free member with the required skills can claim a queued job in their office. Busy members and members missing a required skill cannot self-claim it. The boss can assign jobs company-wide, and an office leader can assign jobs within their own office.
@@ -83,9 +108,17 @@ The first usable version should pass these checks:
 - Codex and Antigravity each complete an interactive run under a signed-in subscription without an API key. A scheduled Antigravity run under consumer sign-in is rejected before dispatch.
 - A parked session resumes from the break room. An eligible scheduled run and its outcome are visible in the automation room.
 
+Verify the integrations and shift lifecycle separately:
+
+- GSD Core links planning and verification artifacts to the correct project and cards.
+- Closing an office stops fresh work. A worker leaving mid-card can resume from the saved checkpoint after reopening, including when Sage was offline at close. Recall for one project does not supply another project’s memory without explicit access.
+- Manual early close follows the same lifecycle as scheduled close. An interactive-only agent awaits user input on reopening.
+
 ## Licensing and release decisions
 
 Retain the upstream MIT text and both copyright notices for **VibesMoney** and **Fantomiald** in source and distributed copies containing upstream code. Credit Open Space and its predecessor, `bureau-des-agents`. Carry the applicable OFL notices for the bundled fonts and ISC notice for Lucide. Replace the upstream fan-reference outfits and mascots with original assets before publication unless their rights are confirmed. Verify redistribution rights separately before bundling any executable or model weights. [Upstream license](https://github.com/Fantomiald/open-space/blob/main/LICENSE) · [Upstream credits](https://github.com/Fantomiald/open-space#credits)
+
+Paperclip and GSD Core use MIT. Include their original copyright and permission notices if their code or other covered material is redistributed. Sage and the Cloudflare skills repository use Apache 2.0. If their covered material is bundled or adapted, preserve applicable notices, include Apache 2.0, mark modified files, and carry required NOTICE attributions when supplied. Check the exact release, asset, skill, template, and dependency before bundling it. TheCompany’s own code can remain MIT while reused files retain their applicable terms. Start with external integrations and original catalog content. [Paperclip license](https://github.com/paperclipai/paperclip/blob/master/LICENSE) · [GSD Core license](https://github.com/open-gsd/gsd-core/blob/next/LICENSE) · [Sage license](https://github.com/l33tdawg/sage/blob/main/LICENSE) · [Cloudflare skills license](https://github.com/cloudflare/skills/blob/main/LICENSE) · [Apache 2.0 terms](https://www.apache.org/licenses/LICENSE-2.0.html)
 
 Use **TheCompany** as the working title and develop original branding. The name has no trademark clearance yet. Before public release, check similar marks in Italy and the EU, starting with downloadable software and extending to hosted services if those enter scope. [EUIPO availability guidance](https://www.euipo.europa.eu/en/trade-marks/before-applying/availability) · [TMview](https://www.tmdn.org/tmview/)
 

@@ -16,18 +16,23 @@ The fork retains the recognizable office, crew avatars, break room, and automati
 ## Initial setup and hiring
 
 1. **Create the boss.** First-run setup creates the human operator’s profile and avatar. The boss can create offices and projects, designate office leaders, and set company working hours.
-2. **Link the models CLI.** setup all the CLIs (OpenAI Codex, Claude Code, Antigravity, OpenCode, FreeToken, ...) and check TheCompany can reach the configured ones.
+2. **Connect agent runtimes and model servers.** Discover installed agent CLIs such as Codex, Claude Code, Antigravity, and OpenCode, with a manual path override. Configure inference endpoints such as FreeToken, llama.cpp, or a remote server separately, then link them through a compatible runtime. Check CLI version, authentication, and supported capabilities where the runtime exposes them. For model servers, check reachability and confirm that the selected model is available. Report missing, incompatible, or unready connections with the next action. The boss can skip unused connections and return to setup later. Starting a job requires a ready connection for the selected agent.
 3. **Create offices.** Name each office, define its responsibilities, and add an optional working-hours override. Each office becomes a column on the company Kanban board.
 4. **Hire agents.** For each office, choose a role from the built-in catalog or create an agent from scratch. Review the agent’s CV before hiring. Show its responsibilities, skills and sources, supported providers, required tools and permissions, and any setup still needed. Choose a provider and model at hire time. Save a versioned copy of the role profile with each hire so catalog changes can be reviewed before adoption.
 
-Start with a small catalog of original CVs for software development (backend, frontend, embedded, MCU) with different languages (mainly Rust, Java, Python, Typescript, C/C++), SW & Enterprise architect, DevOps (sysadmin, DB admin, ...), design , marketing,quality assurance, planning, and defensive security. Curate skills by role against maintained official sources and small evaluation tasks. Record each skill’s source, pinned version, license, runtime compatibility, and required access. For example, a Cloudflare-focused security reviewer can use relevant [Cloudflare skills](https://github.com/cloudflare/skills), where applicable, together with [official WAF guidance](https://developers.cloudflare.com/waf/managed-rules/) for reviewing configurations and suggesting hardening. Hiring previews tool requirements. Credentials and write access are configured separately.
-Agents could have different seniority and seniority could be also related to the model used by the agent (top rank frontier models have the highest seniority, local simple models the lowest).
+The catalog can cover backend, frontend, embedded and microcontroller development across Rust, Java, Python, TypeScript, and C/C++. Other role families include software and enterprise architecture, DevOps (including system and database administration), design, marketing, quality assurance, planning, and defensive security. Start with developer and QA profiles for the first cross-office handoff, then expand the catalog as each role gains tested skills.
+
+Curate skills by role against maintained official sources and small evaluation tasks. Record each skill’s source, pinned version, license, runtime compatibility, and required access. For example, a Cloudflare-focused security reviewer can use relevant [Cloudflare skills](https://github.com/cloudflare/skills), where applicable, together with [official WAF guidance](https://developers.cloudflare.com/waf/managed-rules/) for reviewing configurations and suggesting hardening. Hiring previews tool requirements. Credentials and write access are configured separately.
+Agents can have different seniority levels. Keep role seniority on the CV and record the selected model separately. Model capability can inform which tasks an agent is eligible for once the model has been evaluated for that role. A model change does not change seniority, authority, or tools automatically. For the first release, set seniority explicitly when hiring and keep skill and tool checks as the dispatch criteria. Defer automated model-based ranking until there are role-specific evaluations.
 
 ## Project kickoff
-Project kickoff is different between green- and brown- field projects:
-- **Greenfield** projects will start with a session discussion involving all the useful agents to discuss and draft the project.
-- **Brownfield** projects starts with the existing code exploration and then the kickoff of the next phase.
-The Company Boss selects the employees to be involved in the kickoff meeting or project exploration before starting them.
+
+The boss selects the participants and confirms the project workspace before starting. The first release can collect each selected agent’s input through ordinary sessions, queued according to availability and provider rules. Interactive-only providers require the boss to drive the session directly.
+
+- **Greenfield.** Start with a discussion among the selected crew. Capture the goal, constraints, open questions, and a draft scope for the first milestone.
+- **Brownfield.** Start with read-only exploration of the existing code and docs. Record the architecture, test/build baseline, and migration constraints. Use those findings to scope the next phase and preserve the inherited behavior the boss wants to keep.
+
+Both flows produce a project brief and an initial plan for the boss to review before work is queued. Where enabled, GSD Core provides the planning workflow and its artifacts are linked to the project. A live multi-agent meeting can follow once the session and capacity rules are proven.
 
 ## What to reuse from Paperclip
 
@@ -42,7 +47,7 @@ Use Paperclip as a design reference for organization charts and reporting lines,
 - **Office capacity.** Each column's work-in-progress limit equals the number of workers in that office and applies across all projects. A project filter changes the cards shown. The office still counts all active jobs toward its limit. Queued cards can wait in the column. Each worker can have one active job at a time. Manual assignment can reserve a queued card for a worker, and the job starts when the worker is free and the column has capacity. The runtime checks and updates the claim or start atomically to prevent double claims and enforce the limit.
 - **Break room.** Keep the visual room and the existing idea of parking a session. A parked session retains its conversation and can resume without holding an inference slot.
 - **Automation room.** Keep the room as the place to inspect triggers, queued runs, and outcomes. Start with manual runs and a scheduled trigger for an eligible provider. Add webhook parity after the core runtime is in place. Provider eligibility is enforced for each run.
-- **Archive.** Is the graphic representation of the agents memory (SQLLite and SAGE).
+- **Archive.** A visual room for inspecting agent memory by project and agent. Show SQLite restart checkpoints and Sage memory entries with their source and timestamp. Start with a read-only view over authorized records. If Sage is offline, show local checkpoints and any pending sync. The Archive follows the same project access rules as recall and keeps credentials and full transcripts out of the view.
 
 A first demonstration uses Engineering, Design, and Quality. A free developer with the required skills claims a card in Engineering, works in an isolated Git worktree, and attaches the diff. The card moves directly to Quality, skipping Design. A free, qualified reviewer can claim it, or the boss or Quality lead can assign it. The reviewer returns findings on the same card. In parallel, a second project can progress in Design while the first is in Quality. If both need Quality at once, its workers and queue are shared across the two projects.
 
@@ -102,13 +107,13 @@ Use server-side residency controls where available, and route managed traffic th
 | --- | --- |
 | **0 · Establish the fork** | The GitHub fork is in place and its upstream baseline is recorded. Keep the existing build runnable. Inventory reused components, fonts, icons, and sprites. Capture the current room and session flows for comparison. |
 | **1 · Validate the Rust migration** | Open the inherited office in Tauri on Linux. Complete a session through the Rust backend, including cancellation and resume. Add adapter contract tests using fixture events and verify one signed-in run manually. |
-| **2 · Prove the company workflow** | Ship boss-first onboarding, office columns, catalog and custom hiring, skill-based claims, manual assignment, and headcount-based capacity. Demonstrate two projects progressing in parallel and a cross-office handoff that skips an unrelated column. Run OpenCode against the existing llama.cpp router. Demonstrate same-model sharing, queued switching, and cancellation on the RTX 5070. Preserve the break room and automation room. |
+| **2 · Prove the company workflow** | Ship boss-first onboarding, connection checks, office columns, developer and QA CVs, custom hiring, skill-based claims, manual assignment, and headcount-based capacity. Demonstrate two projects progressing in parallel and a cross-office handoff that skips an unrelated column. Run OpenCode against the existing llama.cpp router. Demonstrate same-model sharing, queued switching, and cancellation on the RTX 5070. Preserve the break room and automation room. |
 | **3 · Complete the initial provider set** | Validate subscription-backed Codex and interactive Antigravity, FreeToken, and a remote inference endpoint. Test provider restrictions at dispatch and add a scheduled run for an eligible agent. Build the Linux package and verify notices and credentials handling before release. |
-| **4 · Plan, remember, and resume work** | Validate GSD Core planning and verification in a project. Connect Sage and demonstrate scoped recall after a shift ends. Exercise the local checkpoint fallback with Sage offline and verify that interactive-only agents resume with operator input. |
+| **4 · Plan, remember, and resume work** | Validate GSD Core planning and verification, including both kickoff paths. Connect Sage and demonstrate scoped recall and the read-only Archive after a shift ends. Exercise the local checkpoint fallback with Sage offline and verify that interactive-only agents resume with operator input. |
 
 The first usable version should pass these checks:
 
-- A fresh Linux install creates the boss first, then offices. The boss can preview a catalog CV, hire that agent or create a custom one, and appoint an office leader. Each office has one Kanban column.
+- A fresh Linux install creates the boss first. The boss can verify a ready connection, see why a broken one is unavailable, skip unused connections, and continue to office setup. The boss can preview a catalog CV, hire or create an agent, and appoint an office leader. Each office has one Kanban column.
 - Two projects progress concurrently through different sets of offices. The project filter keeps each project's cards and handoffs together.
 - A card moves directly between the offices it needs, skipping unrelated columns. Its project, assignment history, comments, and linked diff survive a restart.
 - A free member with the required skills can claim a queued job in their office. Busy members and members missing a required skill cannot self-claim it. The boss can assign jobs company-wide, and an office leader can assign jobs within their own office.
@@ -119,9 +124,16 @@ The first usable version should pass these checks:
 
 Verify the integrations and shift lifecycle separately:
 
-- GSD Core links planning and verification artifacts to the correct project and cards.
+- GSD Core links planning and verification artifacts to the correct project and cards. A greenfield kickoff yields a draft brief, and a brownfield kickoff records the existing baseline before planning the next phase. Only the boss-selected crew participates.
+- The Archive shows an authorized checkpoint and its Sage entry when available. With Sage offline, it still shows the local checkpoint and reports the pending sync.
 - Closing an office stops fresh work. A worker leaving mid-card can resume from the saved checkpoint after reopening, including when Sage was offline at close. Recall for one project does not supply another project’s memory without explicit access.
 - Manual early close follows the same lifecycle as scheduled close. An interactive-only agent awaits user input on reopening.
+
+## GSD kickoff for TheCompany itself
+
+TheCompany is a brownfield kickoff because it starts from the Open Space fork. In the Codex Cloud environment, use the installed GSD onboarding skill (look for `gsd-onboard` in the Codex skills picker). Follow its handoff to map the codebase and ingest this proposal, then review the resulting requirements and roadmap before executing a phase. The proposal describes product requirements. The codebase map records what the inherited app already does.
+
+For the first implementation phase, keep the slice small: open the inherited UI in Tauri against the local server and identify the transport boundary for a single Rust-backed session. Confirm how to verify Linux desktop behavior outside the cloud session. Then decide which adapter to use for the first live lifecycle test and record how streaming, approvals, cancellation, and resume will be checked. Catalog expansion, automatic model ranking, and live kickoff meetings belong to later phases. [GSD brownfield onboarding](https://github.com/open-gsd/gsd-core/blob/next/docs/tutorials/onboarding-an-existing-codebase.md) · [GSD setup for Codex](https://github.com/open-gsd/gsd-core/blob/next/docs/how-to/install-on-your-runtime.md#codex)
 
 ## Licensing and release decisions
 

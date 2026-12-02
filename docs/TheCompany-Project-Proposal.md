@@ -5,13 +5,45 @@
 **Status** · Draft for kickoff  
 **Upstream** · [Fantomiald/open-space](https://github.com/Fantomiald/open-space)  
 **Initial target** · Linux desktop, local-first, single operator  
-**Proposed license** · MIT, with upstream and third-party notices preserved
+**Proposed license** · MIT, with upstream and third-party notices preserved  
+**Last reviewed** · 2026-12-02, against the fork at Open Space 1.37.6 (see [Inherited baseline](#inherited-baseline))
 
 ## Purpose
 
 TheCompany is a fork of Open Space that turns its pixel-art office into a company of coding agents. The operator, represented as the boss, creates offices, assigns crew members roles and competencies, and follows work across teams and parallel projects on a shared Kanban board. Crew members can use different coding agents or models, while one host-level scheduler manages access to local inference capacity.
 
 The fork retains the recognizable office, crew avatars, break room, and automation room. It reuses the React/TypeScript frontend where practical, replaces Electron with Tauri 2, and moves backend responsibilities into Rust. The [GitHub fork](https://github.com/ilpanich/TheCompany) starts from [Open Space 1.37.6](https://github.com/Fantomiald/open-space/commit/e8078aa6678021e993fb06afdb1c37ff1a5c49fa).
+
+## Inherited baseline
+
+This section records what the fork contains today, so that planning starts from the code and not from assumptions. Details are in [ARCHITECTURE.md](ARCHITECTURE.md) (inherited, in French).
+
+- **Size and health.** About 61,000 lines of TypeScript excluding tests: the room renderer (`src/room`, ~18k), the Node server (`server`, ~16k), the session and settings UI (`src/command`, ~12k), plus `shared`, `src/state`, `src/i18n`, and a 600-line Electron shell (`desktop`). On Linux with Node 22, `npm run check`, `npm run lint`, `npm test` (1,068 tests, 3 skipped), and `npm run build` all pass. CI already runs the same four commands on Ubuntu, macOS, and Windows. Keep this green through the migration.
+- **One transport seam.** The page talks to the server through a single WebSocket (`src/net/socket.ts`, under 100 lines) carrying the typed `ClientMessage` and `ServerMessage` unions of `shared/protocol.ts`. Session events carry a per-session sequence number and the client resynchronises with `log {after}`. This is the boundary the Rust backend must honor.
+- **A provider-neutral event layer already exists, with one provider behind it.** `server/normalizer.ts` turns Claude Code's stream-json into `OfficeEvent`; `server/session-state.ts` is a pure state machine. Everything upstream of that (`claude-process.ts`, control requests, permissions over stdio, Remote Control, slash-command probing, usage and quota reading) is specific to Claude Code. The recorded outputs in `server/fixtures/*.jsonl` are real CLI captures and can be replayed against a Rust adapter.
+- **Features the proposal builds on are partly there.** Isolated Git worktrees per session (`server/worktrees.ts`), cron and webhook triggers with a run history and queueing (`server/triggers.ts`), a crew with names, looks and jobs (`crew.json`, `shared/jobs.ts`), Claude Code agent roles read from `.claude/agents/*.md` (`server/agent-roles.ts`), a folder trust gate (`server/trust.ts`), and a local MCP server through which a session can create sessions, triggers and crew members (`server/mcp.ts`).
+- **The room has fixed capacity.** One room seats 12 at desks and 23 in the break room, with eight room themes. Multiple offices need a decision on how rooms map to offices (see [Open decisions](#open-decisions-for-the-first-phases)).
+- **Couplings to remove or replace.** Electron `safeStorage` encrypts the keys vault and the server reaches it through the app process. `electron-updater` and `electron-builder.yml` still publish to and update from the **upstream** repository, under the upstream app id. Data lives in `~/.open-space`. The UI has been exercised in Chromium only. The interface and server texts are French-first with English translations, and `CLAUDE.md` describes Open Space rules for Claude Code only.
+
+### Disposition of inherited features
+
+A proposed starting point, to be confirmed during onboarding. "Port" means reimplemented in Rust; "Keep" means frontend code that stays as is.
+
+| Inherited feature | Proposal | Note |
+| --- | --- | --- |
+| Room renderer, crew looks, themes, break room, automation room | Keep | Pure logic is already tested without a DOM. Rendering under WebKitGTK must be checked early. |
+| WebSocket protocol and `OfficeEvent` | Keep as the contract | Extend with company messages. Generate or check the Rust types against `shared/protocol.ts`. |
+| Claude Code session lifecycle | Port first | The first Rust adapter, validated against the existing fixtures. |
+| Worktrees, pending Git state, changes and diffs | Port in milestone 2 | Required by the Engineering to Quality handoff. |
+| Triggers (cron, webhook, manual) | Port in milestones 2 and 3 | The inherited behavior is the parity target for the automation room. |
+| Open Space MCP server | Port and extend | The natural home for the narrow, card-scoped interface that lets crew publish results. |
+| Folder trust, path checks, environment allow-list | Port with the first adapter | Security controls. They must not regress during the migration. |
+| Keys vault and secrets | Replace | Use the Linux Secret Service through a Rust keyring crate, with a clear message when no keyring is available. |
+| Per-session and shared browser (headless Chrome, Playwright MCP) | Defer | Useful for QA roles. Decide after milestone 2. |
+| Telegram, phone access through Tailscale, Remote Control | Defer | Each widens the trust boundary. Reintroduce deliberately. |
+| Mods and dashboards | Defer | Untrusted content with its own origin and port. Keep isolated from Tauri commands if retained. |
+| Usage and cost views, notes journal, session search | Defer | Usage becomes per provider. |
+| Music remote, macOS terminal launcher, macOS and Windows packaging, auto-update | Drop for the MVP | Platform-specific. Disable the updater before any build is distributed. |
 
 ## Initial setup and hiring
 
@@ -65,24 +97,32 @@ Start by opening the existing UI in Tauri against the upstream local server. Put
 
 The packaged MVP uses the Rust backend and the user's installed agent CLIs. If automations need to continue after the desktop app exits, run the Rust scheduler as a separate per-user service. Until then, document that schedules require the app to be running.
 
+**Transport.** The inherited server refuses any request without its exact Host, Origin, and pairing cookie, so the Tauri window cannot reach it from the `tauri://` origin. For the first step, load the server's own `/pair` link in the window, as the Electron shell does today, and grant that remote page no Tauri capabilities. For the Rust backend, the recommended path is to serve the same WebSocket protocol from Rust on loopback and reserve Tauri commands for native concerns such as the folder picker, the keyring, and window management. Webhooks, the MCP endpoint, attachments, and detached windows need a loopback HTTP server in any case, and a stable protocol lets Node and Rust handlers coexist while features move one at a time. Moving to Tauri channels later remains possible behind the transport interface. This choice is listed under [Open decisions](#open-decisions-for-the-first-phases).
+
+**Crate layout.** Keep the domain rules free of I/O so they can be tested in a cloud session without a display: a pure core crate (offices, cards, claims, capacity, schedules, leases), a runtime crate (SQLite, subprocess supervision, adapters, loopback server), and a thin `src-tauri` crate. Only the last one needs WebKitGTK to build.
+
+**Domain invariants.** The core crate should prove these before any UI depends on them. A card has exactly one project and one current office. A worker has at most one active card. Active cards in an office never exceed its on-duty headcount. A claim, a reservation, and a start each succeed or fail as one SQLite write transaction. Every transition appends to a history that survives restart. An inference lease is always released or reconciled.
+
 Treat streaming output, attachments, and upstream mods as untrusted content. Keep them isolated from privileged Tauri commands. Rust owns subprocess launches and filesystem checks. Bind any local control endpoint to loopback by default. See [Tauri commands and channels](https://v2.tauri.app/develop/calling-rust/) and [Tauri capabilities](https://v2.tauri.app/security/capabilities/).
 
 ## Agent and subscription support
 
 | Agent | Proposed integration | First-release boundary |
 | --- | --- | --- |
-| Claude Code | Use the official, unmodified local CLI. Users sign in through Claude Code with their own subscription. | Preserve interactive sessions. Confirm applicable terms before enabling scheduled subscription-backed runs. [Anthropic guidance](https://code.claude.com/docs/en/legal-and-compliance) |
+| Claude Code | Use the official, unmodified local CLI. Users sign in through Claude Code with their own subscription. | Preserve interactive sessions. TheCompany never handles Claude credentials or offers Claude sign-in itself: the guidance allows a user to sign in to the unmodified binary with their own subscription, and directs products to API keys otherwise. Subscription limits assume ordinary individual usage, so confirm applicable terms before enabling scheduled subscription-backed runs. [Anthropic guidance](https://code.claude.com/docs/en/legal-and-compliance) |
 | Codex | Launch the official Codex App Server locally and use Codex-managed ChatGPT sign-in. | Subscription access is a requirement. Recheck eligibility and use the approved integration path before any commercial or hosted offering. [Codex App Server](https://learn.chatgpt.com/docs/app-server) · [Sign in with ChatGPT](https://learn.chatgpt.com/cookbook/articles/sign-in-with-chatgpt) |
-| Google Antigravity | Launch the official `agy acp` subprocess and let it manage Google sign-in. | Consumer subscriptions are for sessions the user drives directly. Keep scheduled jobs, automated dispatch, and prompts generated by other agents out of this mode. A Kanban card can hold context and link to the interactive session. [Google ACP docs](https://antigravity.google/docs/cli/acp/) · [Terms](https://www.antigravity.google/terms) · [Maintainer clarification](https://github.com/google-antigravity/antigravity-cli/issues/1493) |
+| Google Antigravity | Launch the official `agy acp` subprocess and let it manage Google sign-in. | Consumer subscriptions are for sessions the user drives directly. Keep scheduled jobs, automated dispatch, and prompts generated by other agents out of this mode. A Kanban card can hold context and link to the interactive session. The maintainer's reply of 12 November 2026 excludes using `agy acp` as a backend worker inside another agent under consumer sign-in, with no exception for personal single-account use, and names a Gemini API key or Google Cloud authentication as the route for automated use. Treat that as a second, separately configured connection mode. [Google ACP docs](https://antigravity.google/docs/cli/acp/) · [Terms](https://www.antigravity.google/terms) · [Maintainer clarification](https://github.com/google-antigravity/antigravity-cli/issues/1493) |
 | OpenCode | Launch `opencode acp` and configure it to use llama.cpp, FreeToken, or a remote OpenAI-compatible endpoint. | Treat OpenCode as the coding agent and the inference server as its backend. Preserve local, offline execution when the model and required tools are installed locally. [OpenCode ACP](https://opencode.ai/docs/cli/acp/) · [Provider configuration](https://opencode.ai/docs/providers/) · [FreeToken quick start](https://github.com/FlashML-org/FreeToken/blob/main/docs/quickstart.md) |
 
 Model accounts, provider credentials and limits remain per user. Provider capability checks apply at dispatch time, including when a card is reassigned or a trigger fires. A failed local run must never silently fall back to a cloud model.
+
+Each adapter declares its capabilities, and the UI and dispatcher read them instead of assuming Claude Code's behavior: streaming, permission prompts, cancellation, resume, model switching, subagent reporting, usage or quota reporting, and whether automated dispatch is allowed under the current sign-in. `OfficeEvent` is the common event set. A capability an adapter lacks is shown as unavailable, never emulated silently. Two of the four agents speak ACP, so one ACP client in Rust serves both OpenCode and Antigravity.
 
 ## Planning and memory integrations
 
 **GSD Core.** Let each project opt in to a pinned release of `@opengsd/gsd-core` through its official installer for the selected agent runtime. Begin with planning and verification. Keep GSD artifacts in the project workspace and link them to the relevant cards. TheCompany owns card assignment and office capacity. If execution waves are added later, any work admitted by TheCompany must use its normal capacity checks and provider eligibility rules. [GSD Core](https://github.com/open-gsd/gsd-core)
 
-**Sage.** Connect to a configured local Sage node. Use MCP for compatible agent sessions and evaluate the signed REST API for Rust-managed writes and recall. Scope memory by project and agent identity. Store work summaries and recall references in Sage. Keep card ownership, schedule state and restart checkpoints in SQLite so closing or reopening an office does not depend on semantic recall. Keep credentials and full transcripts out of checkpoints. [Sage](https://github.com/l33tdawg/sage)
+**Sage.** Connect to a configured local Sage node. Use MCP for compatible agent sessions and evaluate the signed REST API for Rust-managed writes and recall. Scope memory by project and agent identity. Store work summaries and recall references in Sage. Keep card ownership, schedule state and restart checkpoints in SQLite so closing or reopening an office does not depend on semantic recall. Keep credentials and full transcripts out of checkpoints. A local node serves on port 8080 by default, answers `GET /health`, and exposes MCP over stdio through `sage-gui mcp`; the connection check in setup can rely on these. [Sage](https://github.com/l33tdawg/sage)
 
 ## Working hours and shift changes
 
@@ -99,14 +139,16 @@ Track capacity per inference host or shared GPU pool. Two endpoints on the same 
 
 Grant capacity to running inference requests and release it when generation ends. A request for another model waits visibly until the active model drains. Stop admitting new requests to that model when a switch is due, so repeated work cannot starve the queue. Confirm the next model is ready before dispatch, and reconcile leases on cancellation, failure, or restart. Keep queued work blocked or retryable when the host is unavailable.
 
-Use server-side residency controls where available, and route managed traffic through the scheduler or an inference gateway so independent sessions cannot bypass admission control. For an externally managed server, TheCompany can limit its own traffic. Actual residency and eviction depend on that server's controls. [llama.cpp server reference](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
+Use server-side residency controls where available, and route managed traffic through the scheduler or an inference gateway so independent sessions cannot bypass admission control. For an externally managed server, TheCompany can limit its own traffic. Actual residency and eviction depend on that server's controls.
+
+An agent such as OpenCode calls its inference endpoint directly, so TheCompany does not see individual requests unless a gateway sits in between. Start with a lease per agent turn, granted when the turn starts and released when it ends, fails, or is cancelled. This is coarser than per-request admission and needs no proxy. Add the gateway only if turn-level leases prove too conservative. On llama.cpp, `--models-max` bounds resident models in router mode (the default is 4, so set it explicitly) and `-np` / `--parallel` sets the number of server slots. Read the configured slot count as the concurrency limit instead of duplicating it, and check how the context window is divided among slots before raising it. FreeToken serves OpenAI-compatible and Anthropic-compatible APIs on `127.0.0.1:1919`; confirm its license before depending on it. [llama.cpp server reference](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
 
 ## Delivery milestones
 
 | Milestone | Outcome |
 | --- | --- |
-| **0 · Establish the fork** | The GitHub fork is in place and its upstream baseline is recorded. Keep the existing build runnable. Inventory reused components, fonts, icons, and sprites. Capture the current room and session flows for comparison. |
-| **1 · Validate the Rust migration** | Open the inherited office in Tauri on Linux. Complete a session through the Rust backend, including cancellation and resume. Add adapter contract tests using fixture events and verify one signed-in run manually. |
+| **0 · Establish the fork** | The GitHub fork is in place and its upstream baseline is recorded. Keep the existing build runnable. Inventory reused components, fonts, icons, and sprites. Capture the current room and session flows for comparison. Point packaging and updates away from upstream (`electron-builder.yml` publish target and app id) or disable them. Add an `AGENTS.md` so that non-Claude agents receive the commands and rules now in `CLAUDE.md`, and update both for TheCompany. Confirm the feature disposition table. |
+| **1 · Validate the Rust migration** | Open the inherited office in Tauri on Linux and confirm that the room, dialogs, and session panel render and perform acceptably under WebKitGTK, since the UI has only been used in Chromium. Complete a session through the Rust backend, including cancellation and resume. Add adapter contract tests using fixture events and verify one signed-in run manually. |
 | **2 · Prove the company workflow** | Ship boss-first onboarding, connection checks, office columns, developer and QA CVs, custom hiring, skill-based claims, manual assignment, and headcount-based capacity. Demonstrate two projects progressing in parallel and a cross-office handoff that skips an unrelated column. Run OpenCode against the existing llama.cpp router. Demonstrate same-model sharing, queued switching, and cancellation on the RTX 5070. Preserve the break room and automation room. |
 | **3 · Complete the initial provider set** | Validate subscription-backed Codex and interactive Antigravity, FreeToken, and a remote inference endpoint. Test provider restrictions at dispatch and add a scheduled run for an eligible agent. Build the Linux package and verify notices and credentials handling before release. |
 | **4 · Plan, remember, and resume work** | Validate GSD Core planning and verification, including both kickoff paths. Connect Sage and demonstrate scoped recall and the read-only Archive after a shift ends. Exercise the local checkpoint fallback with Sage offline and verify that interactive-only agents resume with operator input. |
@@ -133,7 +175,43 @@ Verify the integrations and shift lifecycle separately:
 
 TheCompany is a brownfield kickoff because it starts from the Open Space fork. In the Codex Cloud environment, use the installed GSD onboarding skill (look for `gsd-onboard` in the Codex skills picker). Follow its handoff to map the codebase and ingest this proposal, then review the resulting requirements and roadmap before executing a phase. The proposal describes product requirements. The codebase map records what the inherited app already does.
 
+The sequence below follows the GSD brownfield tutorial as of this review. Skill names are shown without a prefix because Codex lists them in its `/skills` picker.
+
+1. **Install.** `npx @opengsd/gsd-core@latest --codex --global` places the skills under `~/.codex/skills/gsd-*`. It needs Codex CLI 0.130.0 or later (0.137.0 for hook events) and a restart of Codex afterwards. Pin the version actually used instead of `@latest`, since the repository's default branch is `next`. A cloud container is ephemeral, so the install belongs in the environment's setup script; confirm that a global install is visible to the cloud agent.
+2. **Onboard and map.** Run `gsd-onboard`, then `gsd-map-codebase`. The mapper writes `.planning/codebase/` (`STACK`, `ARCHITECTURE`, `STRUCTURE`, `CONVENTIONS`, `TESTING`, `INTEGRATIONS`, `CONCERNS`). Point it at `docs/ARCHITECTURE.md` and `CLAUDE.md`, which already hold the inherited rules, and at the baseline section above.
+3. **Ingest this proposal.** Run `gsd-onboard` again in a fresh context. When it detects this document as a requirements source, take the recommended docs-ingest handoff, then rerun `gsd-onboard`.
+4. **Create the project.** `gsd-new-project` produces `.planning/PROJECT.md`, `REQUIREMENTS.md`, `ROADMAP.md`, and `STATE.md`. A final `gsd-onboard` writes `.planning/onboarding/SUMMARY.md`. Review the requirements and roadmap against the milestones and acceptance checks here before going further.
+5. **Run the first phase.** `gsd-discuss-phase 1`, `gsd-plan-phase 1`, then `gsd-execute-phase 1`, `gsd-verify-work 1`, and `gsd-ship 1`, each in a fresh context.
+
+Commit `.planning/` to the repository: it is the only state that survives between cloud sessions, and `.gitignore` does not exclude it. The roadmap GSD generates should keep milestone 0 as its own first phase, because it is small, verifiable in the cloud, and removes the upstream publishing risk before anything is built.
+
+What a cloud session can and cannot verify shapes the first phases. The Node checks and all Rust tests of the core and runtime crates run headless. Building the Tauri shell needs the WebKitGTK 4.1 development packages in the environment, and judging rendering, sign-in flows, and GPU scheduling needs the Linux desktop. Plan each phase so that its cloud-verifiable part has automated checks and its desktop part has a short written manual checklist.
+
 For the first implementation phase, keep the slice small: open the inherited UI in Tauri against the local server and identify the transport boundary for a single Rust-backed session. Confirm how to verify Linux desktop behavior outside the cloud session. Then decide which adapter to use for the first live lifecycle test and record how streaming, approvals, cancellation, and resume will be checked. Catalog expansion, automatic model ranking, and live kickoff meetings belong to later phases. [GSD brownfield onboarding](https://github.com/open-gsd/gsd-core/blob/next/docs/tutorials/onboarding-an-existing-codebase.md) · [GSD setup for Codex](https://github.com/open-gsd/gsd-core/blob/next/docs/how-to/install-on-your-runtime.md#codex)
+
+## Open decisions for the first phases
+
+These are not settled by the text above. Each has a recommendation so that planning is not blocked; record the outcome as a short decision note when it is taken.
+
+| Decision | Recommendation | Needed by |
+| --- | --- | --- |
+| Frontend transport to the Rust backend | Serve the existing WebSocket protocol from Rust on loopback; use Tauri commands for native concerns only. | Milestone 1 |
+| Keeping Rust and TypeScript protocol types in step | Generate TypeScript from the Rust types once Rust owns a message, and replay the existing fixtures as contract tests until then. | Milestone 1 |
+| How offices map to rooms | One room per office with a switcher, reusing the inherited themes to tell offices apart. Cap an office at the 12 desks of a room for the MVP. | Milestone 2 |
+| Membership | One office per agent for the MVP. The boss is not a worker and does not count toward capacity. | Milestone 2 |
+| Card status model | Keep status separate from the office column: queued, reserved, active, paused, blocked, done. A handoff moves the card to the next office as queued. | Milestone 2 |
+| Capacity outside working hours | Count on-duty workers only. A paused card keeps its assignee but frees the slot, and resumes ahead of new claims when its worker returns. | Milestone 2, revisited in 4 |
+| Inherited data in `~/.open-space` | Use a new data directory and offer a one-time import of crew and looks. Leave the Open Space directory untouched. | Milestone 2 |
+| Interface language | English as the reference with French kept as a translation; new strings in both. | Milestone 0 |
+| Fate of the Node server | Remove each module once its Rust replacement passes the same fixtures. Do not ship Node in the packaged MVP. | Milestone 3 |
+
+## Risks to watch
+
+- **WebKitGTK.** The canvas room at about 15 frames per second, native `<dialog>` elements, container queries, and video attachments have only been exercised in Chromium. A rendering or performance gap here affects every later milestone, which is why milestone 1 checks it first.
+- **Undocumented CLI surfaces.** The Claude Code integration relies on an unversioned stream-json format and on `--permission-prompt-tool stdio`, which does not appear in the CLI help. The Rust adapter inherits this fragility. Keep the fixtures current and fail loudly on an unknown event.
+- **Scope of the port.** The server is about 16,000 lines with broad feature coverage. Porting by feature parity would consume the schedule. The disposition table exists to keep the port limited to what the company workflow needs.
+- **Provider terms.** Three of the four integrations depend on subscription terms that can change. Eligibility is therefore data checked at dispatch, not a constant in code.
+- **Upstream drift.** Open Space releases frequently. Decide whether the fork tracks upstream for the frontend during the migration or freezes at 1.37.6. Freezing is simpler once the Rust protocol diverges.
 
 ## Licensing and release decisions
 

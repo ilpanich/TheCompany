@@ -1,0 +1,126 @@
+/*
+ * The splash page. Tokens only: every colour, size, space and duration is a var(--...) from tokens.css, which is a copy of
+ * src/design/tokens.css (scripts/sync-splash-tokens.mjs). src/design/splash.test.ts fails on any colour literal in this file.
+ */
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 100vh;
+}
+
+/* One centred column; the window may scroll vertically when it is shorter than the content, never sideways. */
+.splash {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 28rem;
+  padding: var(--space-4);
+  animation: splash-fade var(--duration) var(--easing);
+}
+
+.splash__title {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.splash__message {
+  min-width: 0;
+}
+
+.splash__body {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.splash__detail {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+  /* at most three lines, then an ellipsis; the whole text stays selectable */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.splash__detail[hidden] {
+  display: none;
+}
+
+/* The starting state: the ring and nothing else. */
+.splash__ring {
+  display: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin-top: var(--space-3);
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: splash-spin 1.2s linear infinite;
+}
+
+html[data-state='starting'] .splash__ring {
+  display: block;
+}
+
+/* The error states: the text sits on a card with a red left edge, the heading takes the error tone, no ring. */
+html:not([data-state='starting']) .splash__title {
+  color: var(--tone-error);
+}
+
+html:not([data-state='starting']) .splash__message {
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-left: 3px solid var(--tone-error);
+  border-radius: var(--radius-md);
+}
+
+@keyframes splash-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes splash-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    animation: none;
+  }
+
+  .splash__ring {
+    animation: none;
+  }
+}

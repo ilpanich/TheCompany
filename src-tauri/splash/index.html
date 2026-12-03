@@ -1,11 +1,21 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-state="starting">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>TheCompany</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="splash.css" />
+    <script type="module" src="splash.js"></script>
   </head>
   <body>
-    <h1>TheCompany</h1>
-    <p role="status">Starting the server…</p>
+    <main class="splash">
+      <h1 class="splash__title" id="title">TheCompany</h1>
+      <div class="splash__message" id="live" role="status" aria-live="polite">
+        <p class="splash__body" id="body">Starting the server…</p>
+        <p class="splash__detail" id="detail" hidden></p>
+      </div>
+      <div class="splash__ring" aria-hidden="true"></div>
+    </main>
   </body>
 </html>

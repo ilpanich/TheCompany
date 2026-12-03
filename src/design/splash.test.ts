@@ -217,7 +217,7 @@ describe('splash files', () => {
   it('is an English page with one heading, local files only and no inline code or style', () => {
     assert.ok(exists('index.html'), 'index.html exists');
     const html = read('index.html');
-    assert.match(html, /<html lang="en">/);
+    assert.match(html, /<html lang="en"[\s>]/);
     assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1);
     assert.match(html, /href="tokens\.css"/);
     assert.match(html, /href="splash\.css"/);

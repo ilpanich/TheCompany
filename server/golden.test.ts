@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { en } from './i18n/en.ts';
+import { fr } from './i18n/fr.ts';
+import { setServerLanguage, st } from './i18n/index.ts';
 import { canonicalJson, fixtureNames, goldenFor, normalizeVolatile, replayLines } from './golden.ts';
 
 const GOLDEN_DIR = new URL('./fixtures/golden/', import.meta.url);
@@ -97,9 +100,13 @@ describe('goldenFor', () => {
     assert.ok(lines.includes('init'));
   });
 
-  it('is made with the English dictionary', () => {
-    const { events } = goldenFor('permission-denied');
-    assert.ok(!/refus[ée]|autoris|Réponse|dossier/i.test(events), 'a French server text is in the events');
+  it('is made with the English dictionary, whatever the language was before', () => {
+    setServerLanguage('fr');
+    assert.equal(st, fr);
+    goldenFor('permission-denied');
+    assert.equal(st, en);
+    // the French default would put these notes in French
+    assert.notEqual(st.normalizer.peerUnknown, fr.normalizer.peerUnknown);
   });
 });
 

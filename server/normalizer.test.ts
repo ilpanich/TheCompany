@@ -1,9 +1,9 @@
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { BackgroundTask, OfficeEvent, Quota, SlashCommand } from '../shared/protocol.ts';
 import { asJson } from './json.ts';
+import { readFixture } from './golden.ts';
 import { Normalizer, describeRequest, ruleText, type AgentLaunch, type ChromeSight, type InitInfo, type LimitHit, type ScheduleChange, type ToolRequest, type TurnResult } from './normalizer.ts';
 
 function createNormalizer(peerName?: (address: string) => string, agentLaunch?: (agentId: string) => AgentLaunch | null) {
@@ -26,9 +26,8 @@ function createNormalizer(peerName?: (address: string) => string, agentLaunch?: 
 function replay(fixture: string, agentLaunch?: (agentId: string) => AgentLaunch | null) {
   const created = createNormalizer(undefined, agentLaunch);
   const refused: string[] = [];
-  const lines = readFileSync(new URL(`./fixtures/${fixture}.jsonl`, import.meta.url), 'utf8').split('\n').filter(Boolean);
-  for (const line of lines) {
-    const refusedId = created.normalizer.handle(asJson(JSON.parse(line)));
+  for (const line of readFixture(fixture)) {
+    const refusedId = created.normalizer.handle(asJson(line));
     if (refusedId) refused.push(refusedId);
   }
   return { ...created, refused };
@@ -56,7 +55,7 @@ describe('Normalizer on fast mode', () => {
   });
 
   it('reads a real start without the opt-in (2.1.305)', () => {
-    const lines = readFileSync(new URL('./fixtures/bash-background.jsonl', import.meta.url), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    const lines = readFixture('bash-background');
     assert.equal(blocks(lines)[0], 'sdk_opt_in_required');
   });
 });

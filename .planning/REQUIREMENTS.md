@@ -194,12 +194,120 @@ January 2027 demo target = FORK, SHELL, SESS, ONB, ORG, WORK, INF, ROOM categori
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (filled by roadmap) | | |
+| FORK-01 | Phase 1 | Pending |
+| FORK-02 | Phase 1 | Pending |
+| FORK-03 | Phase 1 | Pending |
+| FORK-04 | Phase 1 | Pending |
+| FORK-05 | Phase 1 | Pending |
+| FORK-06 | Phase 1 | Pending |
+| FORK-07 | Phase 1 | Pending |
+| FORK-08 | Phase 1 | Pending |
+| SHELL-01 | Phase 1 | Pending |
+| SHELL-02 | Phase 2 | Pending |
+| SHELL-03 | Phase 1 | Pending |
+| SHELL-04 | Phase 1 | Pending |
+| SHELL-05 | Phase 2 | Pending |
+| SHELL-06 | Phase 1 | Pending |
+| SHELL-07 | Phase 2 | Pending |
+| SHELL-08 | Phase 2 | Pending |
+| SESS-01 | Phase 2 | Pending |
+| SESS-02 | Phase 2 | Pending |
+| SESS-03 | Phase 2 | Pending |
+| SESS-04 | Phase 2 | Pending |
+| SESS-05 | Phase 2 | Pending |
+| SESS-06 | Phase 2 | Pending |
+| SESS-07 | Phase 2 | Pending |
+| SESS-08 | Phase 2 | Pending |
+| SESS-09 | Phase 2 | Pending |
+| SESS-10 | Phase 2 | Pending |
+| SESS-11 | Phase 2 | Pending |
+| ONB-01 | Phase 3 | Pending |
+| ONB-02 | Phase 3 | Pending |
+| ONB-03 | Phase 3 | Pending |
+| ONB-04 | Phase 3 | Pending |
+| ONB-05 | Phase 4 | Pending |
+| ONB-06 | Phase 3 | Pending |
+| ONB-07 | Phase 3 | Pending |
+| ONB-08 | Phase 3 | Pending |
+| ONB-09 | Phase 3 | Pending |
+| ORG-01 | Phase 3 | Pending |
+| ORG-02 | Phase 3 | Pending |
+| ORG-03 | Phase 3 | Pending |
+| ORG-04 | Phase 3 | Pending |
+| ORG-05 | Phase 3 | Pending |
+| ORG-06 | Phase 3 | Pending |
+| ORG-07 | Phase 3 | Pending |
+| ORG-08 | Phase 3 | Pending |
+| ORG-09 | Phase 3 | Pending |
+| ORG-10 | Phase 3 | Pending |
+| WORK-01 | Phase 3 | Pending |
+| WORK-02 | Phase 3 | Pending |
+| WORK-03 | Phase 3 | Pending |
+| WORK-04 | Phase 3 | Pending |
+| WORK-05 | Phase 3 | Pending |
+| WORK-06 | Phase 3 | Pending |
+| WORK-07 | Phase 3 | Pending |
+| WORK-08 | Phase 3 | Pending |
+| WORK-09 | Phase 3 | Pending |
+| WORK-10 | Phase 3 | Pending |
+| WORK-11 | Phase 3 | Pending |
+| WORK-12 | Phase 3 | Pending |
+| WORK-13 | Phase 3 | Pending |
+| WORK-14 | Phase 3 | Pending |
+| WORK-15 | Phase 4 | Pending |
+| WORK-16 | Phase 3 | Pending |
+| WORK-17 | Phase 3 | Pending |
+| INF-01 | Phase 4 | Pending |
+| INF-02 | Phase 4 | Pending |
+| INF-03 | Phase 4 | Pending |
+| INF-04 | Phase 4 | Pending |
+| INF-05 | Phase 4 | Pending |
+| INF-06 | Phase 4 | Pending |
+| INF-07 | Phase 4 | Pending |
+| INF-08 | Phase 4 | Pending |
+| ROOM-01 | Phase 4 | Pending |
+| ROOM-02 | Phase 4 | Pending |
+| ROOM-03 | Phase 3 | Pending |
+| PROV-01 | Phase 5 | Pending |
+| PROV-02 | Phase 5 | Pending |
+| PROV-03 | Phase 5 | Pending |
+| PROV-04 | Phase 5 | Pending |
+| PROV-05 | Phase 5 | Pending |
+| PROV-06 | Phase 5 | Pending |
+| PROV-07 | Phase 5 | Pending |
+| REL-01 | Phase 5 | Pending |
+| REL-02 | Phase 5 | Pending |
+| REL-03 | Phase 5 | Pending |
+| REL-04 | Phase 5 | Pending |
+| REL-05 | Phase 5 | Pending |
+| REL-06 | Phase 5 | Pending |
+| REL-07 | Phase 5 | Pending |
+| REL-08 | Phase 5 | Pending |
+| KICK-01 | Phase 6 | Pending |
+| KICK-02 | Phase 6 | Pending |
+| KICK-03 | Phase 6 | Pending |
+| KICK-04 | Phase 6 | Pending |
+| KICK-05 | Phase 6 | Pending |
+| MEM-01 | Phase 6 | Pending |
+| MEM-02 | Phase 6 | Pending |
+| MEM-03 | Phase 6 | Pending |
+| MEM-04 | Phase 6 | Pending |
+| MEM-05 | Phase 6 | Pending |
+| SHIFT-01 | Phase 6 | Pending |
+| SHIFT-02 | Phase 6 | Pending |
+| SHIFT-03 | Phase 6 | Pending |
+| SHIFT-04 | Phase 6 | Pending |
+| SHIFT-05 | Phase 6 | Pending |
+| SHIFT-06 | Phase 6 | Pending |
+| SHIFT-07 | Phase 6 | Pending |
+| SHIFT-08 | Phase 6 | Pending |
 
 **Coverage:**
 - v1 requirements: 107 total
-- Mapped to phases: 0 (pending roadmap)
+- Mapped to phases: 107
+- Unmapped: 0
+- January 2027 demo (Phases 1-4): 74 requirements; after the demo (Phases 5-6): 33
 
 ---
 *Requirements defined: 2026-12-03*
-*Last updated: 2026-12-03 after initial definition*
+*Last updated: 2026-12-03 after roadmap creation (traceability filled)*

@@ -1,0 +1,22 @@
+[package]
+name = "thecompany"
+version = "0.1.0"
+description = "TheCompany: a company of coding agents in a pixel-art office"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "thecompany_lib"
+
+[build-dependencies]
+tauri-build = "=2.8.0"
+
+[dependencies]
+tauri = "=2.13.0"
+serde_json = "1"
+
+[features]
+# A production-mode binary (frontend embedded, no dev server) without the npm CLI: `cargo build --release --features custom-protocol`.
+custom-protocol = ["tauri/custom-protocol"]

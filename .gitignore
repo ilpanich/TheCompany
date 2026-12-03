@@ -62,3 +62,7 @@ Thumbs.db
 # The macOS app: its bundled code and the packaged .dmg (npm run app)
 out/
 release/
+
+# The Rust shell (cargo build output) and the default data dir if THECOMPANY_DIR points inside the repo
+target/
+.thecompany/

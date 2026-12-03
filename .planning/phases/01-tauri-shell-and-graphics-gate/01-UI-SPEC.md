@@ -1,7 +1,7 @@
 ---
 phase: "01"
 slug: tauri-shell-and-graphics-gate
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-12-03"
@@ -177,7 +177,7 @@ The splash is a local page, not part of the React i18n layer. Its strings live i
 
 ## UI Considerations
 
-Applicable state considerations resolved: 9 covered, 2 backstop, 1 unresolved. Copy for empty and error states lives in the Copywriting Contract above and is referenced here, not restated. Status markers are the vocabulary locked by the probe tooling (the project's no-emoji rule applies to product UI and docs, not to this planning artifact).
+Applicable state considerations resolved: 10 covered, 3 backstop, 1 unresolved. Copy for empty and error states lives in the Copywriting Contract above and is referenced here, not restated. Status markers are the vocabulary locked by the probe tooling (the project's no-emoji rule applies to product UI and docs, not to this planning artifact).
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
@@ -190,6 +190,8 @@ Applicable state considerations resolved: 9 covered, 2 backstop, 1 unresolved. C
 | zero-one-many | Onboarding tour after the slide cut | ✅ covered | `SLIDES` goes from `room, parallel, automata, mods, browser, layout` to `room, parallel, automata, browser, layout`; onboarding shows 4 (`parallel`, `automata`, `browser`, `layout`; `room` is already drawn in Welcome); dots, "n of N" label and arrow keys are driven by `slides.length`, never a hard-coded count. |
 | populated | Settings nav and search palette after removals | ✅ covered | No section, row or palette entry references a removed feature; a persisted selection or deep link to a removed section falls back to the first section. |
 | populated | Persisted view and layout state | ✅ covered | A stored `view: 'dashboards'`, stored mod/out window layout keys or a stored `language: 'fr'` degrade to the default (`'salle'`, ignored, English) without error or empty screen. |
+| zero-one-many | Office room with 20 sessions | 🧪 backstop | The graphics-gate capture with 20 sessions on X11 and Wayland is the check: about 15 fps, every desk and bubble drawn, no clipping or overlap beyond upstream behaviour. |
+| error | Connection banner (server stopped, browser not paired) | ✅ covered | Keeps the inherited `ConnectionBanner` behaviour; only the `notices.stopped` / `notices.unpaired` copy changes (Copywriting table), and the phone-pairing variant is removed with Tailscale. |
 | empty | Office with no session (fresh `~/.thecompany`) | ✅ covered | Existing empty-room behaviour is unchanged; the Playwright "room idle" capture is the reference. |
 | partial | Onboarding when Claude Code is missing | ✅ covered | The existing `welcome.claudeMissing` block shows with the new product name; the user can still finish onboarding. |
 | loading | Office between `/pair` redirect and first paint | ⚠ unresolved | The brief interval after the splash navigates is controlled by WebKitGTK; the contract is only "window stays `--color-bg`, no white flash". Measure in the spike; planner treats a visible flash as a known limitation to record in `docs/graphics-gate.md`, not a blocker. |
@@ -287,12 +289,12 @@ New npm packages this phase adds are dev-only tooling (`@tauri-apps/cli`, `playw
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: FLAG (no focal point declared for the office screen; non-blocking)
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: FLAG (inherited 5-size / 3-weight scale frozen for parity; the splash uses 3 sizes / 2 weights)
+- [x] Dimension 5 Spacing: FLAG (12 and 40 are inherited frozen tokens; all values are multiples of 4)
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: FLAG (in-repo, no package version; file-based count at 3a6ccca)
 
-**Approval:** pending
+**Approval:** approved 2026-12-03 (gsd-ui-checker, 4 non-blocking FLAGs)

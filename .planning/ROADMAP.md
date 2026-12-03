@@ -42,48 +42,99 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 42 plans
 
 Plans:
+**Wave 1**
 - [ ] 01-01-PLAN.md — Walking skeleton: Tauri window over a spawned Node child, zero-IPC capability
 - [ ] 01-02-PLAN.md — Baseline (e8078aa), English CLI contract, graphics gate criteria before measuring
 - [ ] 01-03-PLAN.md — Golden fixtures from the Node normalizer, regeneration and drift test
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-04-PLAN.md — App identity constants, data dir default, shell ready-line tests
 - [ ] 01-05-PLAN.md — Zero-IPC capability baseline enforced by a test
 - [ ] 01-06-PLAN.md — Package legitimacy check, fake claude CLI, parity flow captures on upstream
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-07-PLAN.md — Shell lifecycle: single instance, data-dir lock, stable ports, navigation guard
 - [ ] 01-08-PLAN.md — Adversarial markdown tests and guard, Prose component sinks
 - [ ] 01-09-PLAN.md — Remove the messenger UI and the Claude Desktop link
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 01-10-PLAN.md — Splash states driven by the shell
 - [ ] 01-11-PLAN.md — Remove Telegram and messengers on the server
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 01-12-PLAN.md — Conditional NVIDIA mitigations and machine evidence
 - [ ] 01-13-PLAN.md — Remove Tailscale phone access
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 01-14-PLAN.md — Remove music
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 01-15-PLAN.md — Remove What's New and Mac auto-update
+
+**Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 01-16-PLAN.md — Remove detached out windows
+- [ ] 01-42-PLAN.md — Dashboards hold sessions instead of mods (D-29)
+
+**Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 01-17-PLAN.md — Remove the mods UI (dashboards kept, D-29)
+
+**Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 01-18-PLAN.md — Remove the room mods badge, client mods store and mod docking
 - [ ] 01-19-PLAN.md — Remove mod MCP tools; old-settings test with legacy dashboards
+
+**Wave 11** *(blocked on Wave 10 completion)*
 - [ ] 01-20-PLAN.md — Remove the room mods object
+
+**Wave 12** *(blocked on Wave 11 completion)*
 - [ ] 01-21-PLAN.md — Remove the mods server and core
+
+**Wave 13** *(blocked on Wave 12 completion)*
 - [ ] 01-22-PLAN.md — Remove the mod key kind, mod kit and mods port
 - [ ] 01-23-PLAN.md — Adversarial diff (DiffBlock component) and served-HTML tests
+
+**Wave 14** *(blocked on Wave 13 completion)*
 - [ ] 01-24-PLAN.md — Remove Electron; Linux-only CI
+
+**Wave 15** *(blocked on Wave 14 completion)*
 - [ ] 01-25-PLAN.md — Tauri dev and build loop, Linux icons
+
+**Wave 16** *(blocked on Wave 15 completion)*
 - [ ] 01-26-PLAN.md — Language-neutral server tests
 - [ ] 01-27-PLAN.md — English dictionaries group A, language-neutral client tests
 - [ ] 01-28-PLAN.md — English dictionaries group B and server dictionary
 - [ ] 01-29-PLAN.md — English and product name outside the dictionaries
 - [ ] 01-30-PLAN.md — Sweep dead styles, tokens, icons, art and stale comments
 - [ ] 01-31-PLAN.md — English ARCHITECTURE.md with Tauri shell and Known limits
+
+**Wave 17** *(blocked on Wave 16 completion)*
 - [ ] 01-32-PLAN.md — English flip: en reference, fr deleted, language pickers removed
 - [ ] 01-33-PLAN.md — Frame probe, server half
+
+**Wave 18** *(blocked on Wave 17 completion)*
 - [ ] 01-34-PLAN.md — Relocate dashboard strings; sweep removed-feature dictionary keys and Mac wording
 - [ ] 01-35-PLAN.md — Frame probe, page half, and gate scripts
+
+**Wave 19** *(blocked on Wave 18 completion)*
 - [ ] 01-36-PLAN.md — English-only guard and golden regeneration
+
+**Wave 20** *(blocked on Wave 19 completion)*
 - [ ] 01-37-PLAN.md — README images from the cleaned build
+
+**Wave 21** *(blocked on Wave 20 completion)*
 - [ ] 01-38-PLAN.md — English CLAUDE.md, README, CHANGELOG and guides
+
+**Wave 22** *(blocked on Wave 21 completion)*
 - [ ] 01-39-PLAN.md — Asset and licence inventory
+
+**Wave 23** *(blocked on Wave 22 completion)*
 - [ ] 01-40-PLAN.md — Wayland gate cells and mitigation bisect
+
+**Wave 24** *(blocked on Wave 23 completion)*
 - [ ] 01-41-PLAN.md — X11 gate cells, proven mitigations, measured identity, go/no-go
-- [ ] 01-42-PLAN.md — Dashboards hold sessions instead of mods (D-29)
+
+**Cross-cutting constraints:** <!-- gsd:generated -->
+- Every report's ipc field is absent or rejected (zero IPC from the Node origin)
+
 **UI hint**: yes
 **Research flag**: NEEDS SPIKE. WebKitGTK on NVIDIA/Wayland (driver 620.70, RTX 5070): write the pass criteria before the spike, install `libwebkit2gtk-4.1-dev` first (missing on the dev box), and decide WebKit vs a Chromium contingency at phase end.
 

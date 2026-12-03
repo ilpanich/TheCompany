@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Tauri Shell and Graphics Gate
 status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-12-03T20:40:42.554Z"
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-12-03T20:43:38.708Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 01 execution started
-state_head: 406d05e5a59a41db3bae388cf925ed4c2f882bc6
+state_head: 51092153130fb7a5beca60ede96e146520d02bd1
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 42
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-03)
 ## Current Position
 
 Phase: 01 (Tauri Shell and Graphics Gate) — EXECUTING
-Plan: 5 of 42
+Plan: 6 of 42
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 01 execution started
 
@@ -60,6 +60,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P01 | 10 min | 2 tasks | 14 files |
 | Phase 01 P03 | 25 min | 2 tasks | 40 files |
 | Phase 01 P04 | 2 min | 1 tasks | 5 files |
+| Phase 01 P05 | 14 min | 1 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -80,6 +81,7 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-03: stream golden holds every normalizer envelope including emit; events golden is its emit lines; one placeholder map per fixture shared by both files
 - [Phase 01]: 01-03: canonicalJson is hand-written (JS reorders integer-like keys), null stays null under time keys, goldens always made with the English server dictionary
 - [Phase 01]: 01-04: OFFICE_DIR wins over THECOMPANY_DIR, empty THECOMPANY_DIR counts as unset; default data dir ~/.thecompany; identity mirrored by test, no colour constant
+- [Phase 01]: 01-05: capability audit is a Rust integration test (cargo test); main-local has zero permissions, commands(&[]) in build.rs, CSP closed for the splash
 
 ### Pending Todos
 
@@ -103,6 +105,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T20:40:42.520Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-12-03T20:43:38.674Z
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None

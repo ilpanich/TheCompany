@@ -24,7 +24,7 @@ January 2027 demo target = FORK, SHELL, SESS, ONB, ORG, WORK, INF, ROOM categori
 - [ ] **SHELL-01**: The inherited office opens in a Tauri 2 window on Linux
 - [ ] **SHELL-02**: The frontend talks to the backend only through a `Transport` interface (Tauri implementation shipped; WebSocket implementation for dev and tests)
 - [ ] **SHELL-03**: A written go/no-go result for WebKitGTK on the RTX 5070 (X11 and Wayland) meets the stated pass criteria on Wayland: room at ~15 fps with 20 sessions, with the needed env mitigations recorded and applied conditionally; the X11 result is measured and recorded, and an X11 failure is a known limitation, not a no-go
-- [ ] **SHELL-04**: The webview has only the typed commands and channels it needs: no wildcard capabilities and no fs, shell, http or sql plugins
+- [x] **SHELL-04**: The webview has only the typed commands and channels it needs: no wildcard capabilities and no fs, shell, http or sql plugins
 - [ ] **SHELL-05**: Streamed content, attachments and agent-published HTML render isolated from privileged commands (sandboxed origin, CSP)
 - [ ] **SHELL-06**: The app identifier and product name are fixed and drive the data directory, keyring entries and Wayland app id
 - [ ] **SHELL-07**: Agent CLIs are found when the app is launched from the desktop (login-shell PATH probe plus a manual path override)
@@ -205,7 +205,7 @@ January 2027 demo target = FORK, SHELL, SESS, ONB, ORG, WORK, INF, ROOM categori
 | SHELL-01 | Phase 1 | Pending |
 | SHELL-02 | Phase 2 | Pending |
 | SHELL-03 | Phase 1 | Pending |
-| SHELL-04 | Phase 1 | Pending |
+| SHELL-04 | Phase 1 | Complete |
 | SHELL-05 | Phase 2 | Pending |
 | SHELL-06 | Phase 1 | Pending |
 | SHELL-07 | Phase 2 | Pending |

@@ -15,7 +15,15 @@ tauri-build = "=2.8.0"
 
 [dependencies]
 tauri = "=2.13.0"
+# One shell per user session: a second launch focuses the first window (D-11). Pinned; audited in the phase research.
+tauri-plugin-single-instance = "=2.5.5"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# The program name GTK reports as the window's identity is set before GTK starts (see `set_window_identity`). glib is already
+# in the tree through tauri and tao; naming it here adds no crate.
+[target.'cfg(target_os = "linux")'.dependencies]
+glib = "0.22"
 
 [dev-dependencies]
 serde_json = "1"

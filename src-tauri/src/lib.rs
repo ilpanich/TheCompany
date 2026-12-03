@@ -3,20 +3,23 @@
 //! Colour rule (CLAUDE.md): colour literals live only under `src/design/`. The window background is therefore read
 //! from `--color-bg` in the design tokens, embedded at compile time, and never written down in Rust or JSON.
 
+mod node;
+
 use std::fs::{self, File, OpenOptions};
-use std::io::{BufRead, BufReader, Write};
-use std::net::TcpListener;
+use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
-use tauri::{RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+use node::{
+    BridgeConfig, BridgeEvent, LockError, SharedBridge, acquire_lock, node_command, run_bridge,
+    splash_url, stop_bridge,
+};
 
 /// Product name shown in the window title.
 pub const PRODUCT_NAME: &str = "TheCompany";
@@ -28,8 +31,6 @@ pub const DATA_DIR_NAME: &str = ".thecompany";
 /// `include_str!` makes cargo rebuild when the file changes.
 pub const DESIGN_TOKENS: &str = include_str!("../../src/design/tokens.css");
 
-/// How long the shell waits for the server's ready line before it gives up and leaves the splash up.
-const READY_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the shell waits for the server to stop after its stdin closed. The server's own hard deadline is 10 s
 /// (`shutdown()` in `server/index.ts`), so two more seconds before the process group is killed.
 const QUIT_GRACE: Duration = Duration::from_secs(12);
@@ -64,19 +65,6 @@ pub fn resolve_data_dir(
                 )))
             }
         }
-    }
-}
-
-/// True when `line` is the server's ready line (`{"ready":true,"port":N}`) for exactly `expected_port`.
-/// The shell navigates to `/pair` only on this line, so a foreign listener on the port never receives the secret.
-pub fn parse_ready_line(line: &str, expected_port: u16) -> bool {
-    match serde_json::from_str::<serde_json::Value>(line) {
-        Ok(value) => {
-            value.get("ready") == Some(&serde_json::Value::Bool(true))
-                && value.get("port").and_then(serde_json::Value::as_u64)
-                    == Some(u64::from(expected_port))
-        }
-        Err(_) => false,
     }
 }
 
@@ -169,11 +157,15 @@ pub fn strip_query(url: &str) -> String {
     url.split(['?', '#']).next().unwrap_or("").to_string()
 }
 
-/// Environment variables that the webview side may set (graphics workarounds) and the Node child has no use for.
-fn is_webview_env(name: &str) -> bool {
-    ["WEBKIT_", "GDK_", "__NV_"]
-        .iter()
-        .any(|prefix| name.starts_with(prefix))
+/// The page URL as it may appear in `shell.log`: the shell's own splash pages keep their query (it holds only the state
+/// code and the server's first error line, so the log shows which state the window was sent to), every other URL loses it,
+/// because the pairing secret travels in the query of `/pair`.
+fn loggable_url(url: &str) -> String {
+    if url.starts_with("tauri://localhost/") {
+        url.split('#').next().unwrap_or("").to_string()
+    } else {
+        strip_query(url)
+    }
 }
 
 /// The pairing URL for the bridge on `port`: the one place the secret enters a URL, percent-encoded as a query value.
@@ -207,10 +199,10 @@ fn data_dir_from_env() -> Result<PathBuf, DataDirError> {
 /// Append-only `shell.log` in the data directory (0600). Failures to write are ignored: the log is a convenience, and
 /// it must never be the reason the shell stops. It never receives the pairing secret.
 #[derive(Clone)]
-struct ShellLog(Arc<Mutex<Option<File>>>);
+pub(crate) struct ShellLog(Arc<Mutex<Option<File>>>);
 
 impl ShellLog {
-    fn open(data_dir: &Path) -> ShellLog {
+    pub(crate) fn open(data_dir: &Path) -> ShellLog {
         let file = OpenOptions::new()
             .create(true)
             .append(true)
@@ -220,7 +212,7 @@ impl ShellLog {
         ShellLog(Arc::new(Mutex::new(file)))
     }
 
-    fn line(&self, message: &str) {
+    pub(crate) fn line(&self, message: &str) {
         let seconds = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_secs());
@@ -232,46 +224,10 @@ impl ShellLog {
     }
 }
 
-/// The Node child: its handle, the stdin pipe the shell keeps open (the server stops when it closes) and its process group.
-struct Bridge {
-    child: Child,
-    stdin: Option<ChildStdin>,
-    pgid: u32,
-}
-
-type SharedBridge = Arc<Mutex<Option<Bridge>>>;
-
-/// What the pairing step needs once the child is running.
-struct Started {
-    port: u16,
-    pid: u32,
-    /// Receives one message when the child's own ready line arrived.
-    ready: Receiver<()>,
-}
-
-/// `N` distinct free loopback ports, found by binding port 0 and letting go. The server's own `EADDRINUSE` handling
-/// covers the short gap before it binds them.
-fn free_ports<const N: usize>() -> std::io::Result<[u16; N]> {
-    let mut held = Vec::with_capacity(N);
-    let mut ports = [0u16; N];
-    for port in &mut ports {
-        let listener = TcpListener::bind(("127.0.0.1", 0))?;
-        *port = listener.local_addr()?.port();
-        held.push(listener);
-    }
-    Ok(ports)
-}
-
-/// Spawns `node server/index.ts` in its own process group with the ports and data directory it needs, keeps its stdin
-/// piped (parent-death watchdog) and reads its stdout on a thread. The pairing secret is never put in args or env.
-fn start_bridge(data_dir: &Path, log: &ShellLog, shared: &SharedBridge) -> Result<Started, String> {
-    let [port, hooks_port, mods_port] =
-        free_ports::<3>().map_err(|error| format!("no free port: {error}"))?;
-    let node = std::env::var_os("THECOMPANY_NODE")
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| "node".into());
-    // Dev-only sidecar: the repo root this crate was built from. Locating the server for an installed app is Phase 2.
-    let server_dir = std::env::var_os("THECOMPANY_SERVER_DIR")
+/// The directory holding `server/index.ts`: `THECOMPANY_SERVER_DIR`, else the repo root this crate was built from.
+/// A dev-only sidecar; locating the server for an installed app is Phase 2.
+fn server_dir_from_env() -> Option<PathBuf> {
+    std::env::var_os("THECOMPANY_SERVER_DIR")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .or_else(|| {
@@ -279,79 +235,27 @@ fn start_bridge(data_dir: &Path, log: &ShellLog, shared: &SharedBridge) -> Resul
                 .parent()
                 .map(Path::to_path_buf)
         })
-        .ok_or("cannot locate the server directory")?;
-
-    let mut command = Command::new(&node);
-    command.arg("server/index.ts").current_dir(&server_dir);
-    for (name, _) in std::env::vars_os() {
-        if name.to_str().is_some_and(is_webview_env) {
-            command.env_remove(&name);
-        }
-    }
-    command
-        .env("PORT", port.to_string())
-        .env("OFFICE_HOOKS_PORT", hooks_port.to_string())
-        .env("OFFICE_MODS_PORT", mods_port.to_string())
-        .env("OFFICE_DIR", data_dir)
-        .env("THECOMPANY_SHELL", "1")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .process_group(0);
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("cannot start {}: {error}", Path::new(&node).display()))?;
-    let pid = child.id();
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or("the server's stdout is not piped")?;
-    let stdin = child.stdin.take();
-    *shared.lock().map_err(|_| "bridge state poisoned")? = Some(Bridge {
-        child,
-        stdin,
-        pgid: pid,
-    });
-
-    let (announce, ready) = mpsc::channel();
-    let reader_log = log.clone();
-    std::thread::spawn(move || {
-        let mut announced = false;
-        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            if !announced && parse_ready_line(&line, port) {
-                announced = true;
-                let _ = announce.send(());
-                continue;
-            }
-            // Drain for as long as the child lives, so a full pipe never stalls it; a closed stdout is not an error.
-            let _ = writeln!(std::io::stdout(), "{line}");
-        }
-        reader_log.line("node-stdout-closed");
-    });
-    Ok(Started { port, pid, ready })
 }
 
-/// Waits for this child's own ready line, then reads the secret the server wrote and navigates the window to `/pair`.
-/// Only after the ready line, so a foreign listener on the port never receives the secret.
-fn pair_when_ready(window: WebviewWindow, started: Started, data_dir: PathBuf, log: ShellLog) {
-    if started.ready.recv_timeout(READY_TIMEOUT).is_err() {
-        log.line("node-not-ready");
-        eprintln!("{PRODUCT_NAME}: the server did not become ready");
-        return;
+/// True when this shell must register as the single instance of the app: a data directory chosen by the user's
+/// environment is a test or a second office, and those must not talk to the shell of the default one.
+fn is_default_instance(thecompany_dir: Option<&std::ffi::OsStr>) -> bool {
+    thecompany_dir.is_none_or(|value| value.is_empty())
+}
+
+/// Brings the main window forward: a second launch of the app lands here, in the first one.
+fn focus_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
     }
-    log.line(&format!(
-        "node-ready port={} pid={}",
-        started.port, started.pid
-    ));
-    let secret = fs::read_to_string(data_dir.join("secret"))
-        .map(|text| text.trim().to_string())
-        .unwrap_or_default();
-    if secret.is_empty() {
-        log.line("secret-unreadable");
-        return;
-    }
-    let Some(url) = pair_url(started.port, &secret) else {
-        log.line("pair-url-invalid");
+}
+
+/// Sends the window to the splash page in `state`, with `detail` as the text under the message.
+fn show_splash(window: &WebviewWindow, log: &ShellLog, state: &str, detail: &str) {
+    let Some(url) = splash_url(state, detail) else {
+        log.line("splash-url-invalid");
         return;
     };
     if let Err(error) = window.navigate(url) {
@@ -359,33 +263,53 @@ fn pair_when_ready(window: WebviewWindow, started: Started, data_dir: PathBuf, l
     }
 }
 
-/// Stops the child: closes its stdin (the server's watchdog starts its shutdown), waits up to `grace`, then kills the
-/// whole process group if it is still there.
-fn stop_bridge(shared: &SharedBridge, log: &ShellLog, grace: Duration) {
-    let Some(mut bridge) = shared.lock().ok().and_then(|mut guard| guard.take()) else {
-        return;
-    };
-    drop(bridge.stdin.take());
-    let deadline = Instant::now() + grace;
-    loop {
-        match bridge.child.try_wait() {
-            Ok(Some(_)) => {
-                log.line("node-exited");
+/// Acts on what the supervisor of the Node child reports: pairs the window once the server is ready, and moves it to the
+/// splash when the server cannot start or stops by itself.
+fn on_bridge_event(window: &WebviewWindow, data_dir: &Path, log: &ShellLog, event: BridgeEvent) {
+    match event {
+        BridgeEvent::Ready { port, .. } => {
+            // Only after the ready line, so a foreign listener on the port never receives the secret.
+            let secret = fs::read_to_string(data_dir.join("secret"))
+                .map(|text| text.trim().to_string())
+                .unwrap_or_default();
+            if secret.is_empty() {
+                log.line("secret-unreadable");
                 return;
             }
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
-            _ => break,
+            let Some(url) = pair_url(port, &secret) else {
+                log.line("pair-url-invalid");
+                return;
+            };
+            if let Err(error) = window.navigate(url) {
+                log.line(&format!("navigate-failed {error}"));
+            }
+        }
+        BridgeEvent::NotReady => {
+            eprintln!("{PRODUCT_NAME}: the server did not become ready");
+        }
+        BridgeEvent::Failed(detail) => {
+            eprintln!("{PRODUCT_NAME}: the server could not start: {detail}");
+            show_splash(window, log, "server-failed", &detail);
+        }
+        BridgeEvent::Exited(how) => {
+            eprintln!("{PRODUCT_NAME}: the server stopped: {how}");
+            show_splash(window, log, "server-exited", &how);
         }
     }
-    log.line("node-killed");
-    let _ = Command::new("kill")
-        .args(["-s", "KILL", "--", &format!("-{}", bridge.pgid)])
-        .status();
-    let _ = bridge.child.wait();
+}
+
+/// Gives the window `APP_ID` as its identity before GTK starts. GTK takes the Wayland application id and the instance part
+/// of the X11 `WM_CLASS` from the program name, which defaults to the binary name (`thecompany`), so a desktop entry named
+/// after `APP_ID` would not match the window. The class part of `WM_CLASS` stays GTK's capitalised form of the same name
+/// (`Io.github.ilpanich.thecompany`): GTK offers no earlier hook for it than the window's own realisation.
+/// Must run before the first GTK call, which is why it is the first thing `run` does.
+fn set_window_identity() {
+    glib::set_prgname(Some(APP_ID));
 }
 
 /// Opens the window on the local splash, starts the Node child and, once it says it is ready, pairs the window with it.
 pub fn run() {
+    set_window_identity();
     let data_dir = match data_dir_from_env() {
         Ok(dir) => dir,
         Err(error) => {
@@ -407,10 +331,41 @@ pub fn run() {
     let log = ShellLog::open(&data_dir);
     let shared: SharedBridge = Arc::new(Mutex::new(None));
 
+    let mut builder = tauri::Builder::default();
+    // The single-instance plugin talks over the session bus under the app identifier, so it takes part only in the
+    // default instance. It runs (and, in a second launch, exits) before `setup`, which is why the data directory lock is
+    // taken there and not earlier: a second launch of the default instance focuses the first window and never reaches it.
+    if is_default_instance(std::env::var_os("THECOMPANY_DIR").as_deref()) {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            focus_main(app);
+        }));
+    }
+
     let setup_log = log.clone();
     let setup_shared = Arc::clone(&shared);
-    let built = tauri::Builder::default()
+    let built = builder
         .setup(move |app| {
+            // One shell per data directory, however the second one was started. The handle stays open (in the app state)
+            // for the life of the process; the system drops the lock when the process ends, even by SIGKILL.
+            match acquire_lock(&data_dir) {
+                Ok(lock) => {
+                    app.manage(lock);
+                }
+                Err(LockError::Held) => {
+                    eprintln!(
+                        "{PRODUCT_NAME}: another instance is already using {}; quit it first",
+                        data_dir.display()
+                    );
+                    std::process::exit(2);
+                }
+                Err(LockError::Io(error)) => {
+                    eprintln!(
+                        "{PRODUCT_NAME}: cannot lock the data directory {}: {error}",
+                        data_dir.display()
+                    );
+                    std::process::exit(1);
+                }
+            }
             let page_log = setup_log.clone();
             let mut builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -422,7 +377,7 @@ pub fn run() {
                         if payload.event() == PageLoadEvent::Finished {
                             page_log.line(&format!(
                                 "page-loaded {}",
-                                strip_query(payload.url().as_str())
+                                loggable_url(payload.url().as_str())
                             ));
                         }
                     });
@@ -430,19 +385,26 @@ pub fn run() {
                 builder = builder.background_color(Color(r, g, b, 255));
             }
             let window = builder.build()?;
-            match start_bridge(&data_dir, &setup_log, &setup_shared) {
-                Ok(started) => {
-                    let pair_dir = data_dir.clone();
-                    let pair_log = setup_log.clone();
-                    std::thread::spawn(move || {
-                        pair_when_ready(window, started, pair_dir, pair_log)
-                    });
-                }
-                Err(message) => {
-                    setup_log.line(&format!("node-start-failed {message}"));
-                    eprintln!("{PRODUCT_NAME}: {message}");
-                }
-            }
+            let Some(server_dir) = server_dir_from_env() else {
+                on_bridge_event(
+                    &window,
+                    &data_dir,
+                    &setup_log,
+                    BridgeEvent::Failed("cannot locate the server directory".into()),
+                );
+                return Ok(());
+            };
+            let config = BridgeConfig {
+                node: node_command(),
+                server_dir,
+                data_dir,
+            };
+            let supervisor_log = setup_log.clone();
+            std::thread::spawn(move || {
+                run_bridge(&config, &supervisor_log, &setup_shared, |event| {
+                    on_bridge_event(&window, &config.data_dir, &supervisor_log, event);
+                });
+            });
             Ok(())
         })
         .build(tauri::generate_context!());
@@ -486,32 +448,6 @@ mod tests {
     fn data_dir_accepts_an_absolute_path() {
         let dir = resolve_data_dir(Some("/abs/dir"), Path::new(HOME)).unwrap();
         assert_eq!(dir, PathBuf::from("/abs/dir"));
-    }
-
-    #[test]
-    fn ready_line_accepts_the_expected_port() {
-        assert!(parse_ready_line(r#"{"ready":true,"port":4321}"#, 4321));
-    }
-
-    #[test]
-    fn ready_line_refuses_another_port() {
-        assert!(!parse_ready_line(r#"{"ready":true,"port":4322}"#, 4321));
-    }
-
-    #[test]
-    fn ready_line_refuses_ready_false() {
-        assert!(!parse_ready_line(r#"{"ready":false,"port":4321}"#, 4321));
-    }
-
-    #[test]
-    fn ready_line_refuses_extra_text_and_invalid_json() {
-        assert!(!parse_ready_line(
-            r#"{"ready":true,"port":4321} extra"#,
-            4321
-        ));
-        assert!(!parse_ready_line("ready on 4321", 4321));
-        assert!(!parse_ready_line("", 4321));
-        assert!(!parse_ready_line("[true, 4321]", 4321));
     }
 
     #[test]
@@ -566,71 +502,39 @@ mod tests {
     }
 
     #[test]
-    fn webview_graphics_variables_stay_out_of_the_node_child() {
-        assert!(is_webview_env("WEBKIT_DISABLE_COMPOSITING_MODE"));
-        assert!(is_webview_env("GDK_BACKEND"));
-        assert!(is_webview_env("__NV_PRIME_RENDER_OFFLOAD"));
-        assert!(!is_webview_env("PATH"));
-        assert!(!is_webview_env("THECOMPANY_DIR"));
-    }
-
-    #[test]
     fn pair_url_carries_the_secret_as_an_encoded_query_value() {
         let url = pair_url(4321, "a b&c").unwrap();
         assert_eq!(url.as_str(), "http://127.0.0.1:4321/pair?secret=a+b%26c");
         assert_eq!(strip_query(url.as_str()), "http://127.0.0.1:4321/pair");
     }
 
-    /// A scratch data directory, a log in it and a shared bridge around `script` run by `sh` in its own process group.
-    fn bridge_running(script: &str, name: &str) -> (PathBuf, ShellLog, SharedBridge, u32) {
-        let dir =
-            std::env::temp_dir().join(format!("thecompany-test-{name}-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let log = ShellLog::open(&dir);
-        let mut child = Command::new("sh")
-            .args(["-c", script])
-            .stdin(Stdio::piped())
-            .process_group(0)
-            .spawn()
-            .unwrap();
-        let pid = child.id();
-        let stdin = child.stdin.take();
-        let shared: SharedBridge = Arc::new(Mutex::new(Some(Bridge {
-            child,
-            stdin,
-            pgid: pid,
-        })));
-        (dir, log, shared, pid)
+    #[test]
+    fn the_log_keeps_the_splash_query_and_drops_every_other_query() {
+        assert_eq!(
+            loggable_url("tauri://localhost/index.html?state=server-failed&detail=boom"),
+            "tauri://localhost/index.html?state=server-failed&detail=boom"
+        );
+        assert_eq!(
+            loggable_url("tauri://localhost/index.html"),
+            "tauri://localhost/index.html"
+        );
+        assert_eq!(
+            loggable_url("http://127.0.0.1:1234/pair?secret=x"),
+            "http://127.0.0.1:1234/pair"
+        );
+        // a lookalike host never keeps its query
+        assert_eq!(
+            loggable_url("tauri://localhost.evil/index.html?secret=x"),
+            "tauri://localhost.evil/index.html"
+        );
     }
 
     #[test]
-    fn stop_bridge_lets_a_child_that_watches_stdin_exit_by_itself() {
-        // `cat` ends when its stdin closes, like the server's watchdog.
-        let (dir, log, shared, _) = bridge_running("cat >/dev/null", "graceful");
-        let started = Instant::now();
-        stop_bridge(&shared, &log, Duration::from_secs(10));
-        assert!(started.elapsed() < Duration::from_secs(5));
-        let text = fs::read_to_string(dir.join("shell.log")).unwrap();
-        assert!(text.contains("node-exited") && !text.contains("node-killed"));
-        assert!(shared.lock().unwrap().is_none());
-        fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn stop_bridge_kills_the_process_group_of_a_child_that_ignores_stdin() {
-        let (dir, log, shared, pid) = bridge_running("trap '' TERM; sleep 30 & wait", "stuck");
-        stop_bridge(&shared, &log, Duration::from_millis(300));
-        let text = fs::read_to_string(dir.join("shell.log")).unwrap();
-        assert!(text.contains("node-killed"));
-        // the group is gone, grandchild included: signal 0 to the group fails
-        let alive = Command::new("kill")
-            .args(["-s", "0", "--", &format!("-{pid}")])
-            .stderr(Stdio::null())
-            .status()
-            .unwrap()
-            .success();
-        assert!(!alive);
-        fs::remove_dir_all(dir).unwrap();
+    fn only_the_default_instance_registers_as_single_instance() {
+        use std::ffi::OsStr;
+        assert!(is_default_instance(None));
+        assert!(is_default_instance(Some(OsStr::new(""))));
+        assert!(!is_default_instance(Some(OsStr::new("/tmp/office"))));
     }
 
     #[test]

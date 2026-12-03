@@ -22,6 +22,10 @@ const FORBIDDEN_CRATES: [&str; 4] = [
     "tauri-plugin-sql",
 ];
 
+/// The only plugin registrations the shell may carry. The single-instance plugin has no command and no permission, so it
+/// reaches the webview with nothing. Any other plugin must be added here deliberately, in the same commit.
+const ALLOWED_PLUGIN_REGISTRATIONS: [&str; 1] = ["tauri_plugin_single_instance::init("];
+
 fn manifest_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
@@ -159,6 +163,27 @@ fn forbidden_crates_in(manifest: &str) -> Vec<&'static str> {
         .collect()
 }
 
+/// The `.plugin(...)` registrations on non-comment lines of Rust source that are not in the allow-list, each shown
+/// with the start of what follows the call.
+fn unexpected_plugin_registrations(source: &str) -> Vec<String> {
+    let code: String = source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut found = Vec::new();
+    for (at, _) in code.match_indices(".plugin(") {
+        let rest = code[at + ".plugin(".len()..].trim_start();
+        if !ALLOWED_PLUGIN_REGISTRATIONS
+            .iter()
+            .any(|allowed| rest.starts_with(allowed))
+        {
+            found.push(rest.chars().take(48).collect());
+        }
+    }
+    found
+}
+
 #[test]
 fn exactly_one_capability_file() {
     let files = capability_files();
@@ -252,9 +277,10 @@ fn the_app_manifest_exposes_no_command() {
         !lib_rs.contains("invoke_handler"),
         "lib.rs registers an invoke handler, no command may be exposed"
     );
-    assert!(
-        !lib_rs.contains(".plugin("),
-        "lib.rs registers a plugin, none is allowed in Phase 1"
+    assert_eq!(
+        unexpected_plugin_registrations(&lib_rs),
+        Vec::<String>::new(),
+        "lib.rs registers a plugin that is not in ALLOWED_PLUGIN_REGISTRATIONS"
     );
 }
 
@@ -344,6 +370,30 @@ fn crate_scan_finds_forbidden_plugins_and_ignores_comments() {
     );
     assert!(
         forbidden_crates_in("# tauri-plugin-http would be wrong\n[dependencies]\ntauri = \"2\"\n")
+            .is_empty()
+    );
+}
+
+#[test]
+fn plugin_scan_allows_only_the_listed_registrations() {
+    let single = "builder = builder.plugin(tauri_plugin_single_instance::init(|a, _, _| {}));";
+    assert!(unexpected_plugin_registrations(single).is_empty());
+    let wrapped =
+        "builder\n    .plugin(\n        tauri_plugin_single_instance::init(|a, _, _| {}),\n    )";
+    assert!(unexpected_plugin_registrations(wrapped).is_empty());
+    let other = "builder.plugin(tauri_plugin_fs::init())";
+    assert_eq!(
+        unexpected_plugin_registrations(other),
+        ["tauri_plugin_fs::init())"]
+    );
+    // a lookalike prefix and a second registration next to an allowed one are both caught
+    let lookalike = "b.plugin(tauri_plugin_single_instance_evil::init())";
+    assert_eq!(unexpected_plugin_registrations(lookalike).len(), 1);
+    let mixed =
+        "b.plugin(tauri_plugin_single_instance::init(f)).plugin(tauri_plugin_shell::init())";
+    assert_eq!(unexpected_plugin_registrations(mixed).len(), 1);
+    assert!(
+        unexpected_plugin_registrations("// .plugin(tauri_plugin_fs::init())\nfn x() {}")
             .is_empty()
     );
 }

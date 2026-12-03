@@ -1,16 +1,30 @@
 #!/usr/bin/env bash
-# End-to-end check of the native shell: launch the binary, wait until its window has loaded the office from its own Node
-# child, check that the pairing secret appears nowhere it should not, then SIGTERM the shell and check the child stops.
+# End-to-end checks of the native shell. Each case launches the binary on its own temporary data directory (THECOMPANY_DIR)
+# and prints `PASS <name>`:
+#
+#   tracer           the window loads the office from its own Node child, the pairing secret appears nowhere it should not,
+#                    SIGTERM of the shell stops the child
+#   kill-9           SIGKILL of the shell leaves no Node child behind (stdin watchdog), within 15 s
+#   lock             a second shell on a data directory in use exits with code 2 and starts no Node child
+#   port-reuse       after a quit and relaunch on the same data directory the bridge listens on the same port
+#   server-failed    a Node that dies before its ready line is retried once, then the window shows the splash
+#   single-instance  a second launch of the default instance (no THECOMPANY_DIR) exits 0 and leaves the first running
+#   wayland-app-id   (only when WAYLAND_DISPLAY is set) the window's Wayland app id is io.github.ilpanich.thecompany;
+#                    prints `SKIP wayland-app-id` otherwise. Plan 01-41 is the binding measurement.
 #
 #   bash scripts/shell-smoke.sh [path/to/thecompany]     (default: target/release/thecompany)
 #   SMOKE_DISPLAY=native bash scripts/shell-smoke.sh     use the current display instead of xvfb-run
+#   SMOKE_CASES="lock kill-9" bash scripts/shell-smoke.sh   run only some cases
 #
 # The binary must be a production-mode build (cargo build --release --features custom-protocol) and the repo root must hold
 # a built dist/ (the script runs `npm run build` when it is missing, so that / serves the office and not an error page).
+# Windows open on a virtual display (xvfb-run) with WAYLAND_DISPLAY removed, except in the wayland-app-id case, which has to
+# talk to a Wayland compositor: point WAYLAND_DISPLAY at a nested or virtual one to keep it off your own screen.
 set -euo pipefail
 
 BIN="${1:-target/release/thecompany}"
-fail() { echo "FAIL tracer: $*" >&2; exit 1; }
+CASE="setup"
+fail() { echo "FAIL $CASE: $*" >&2; exit 1; }
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 [ -x "$BIN" ] || fail "binary not found or not executable: $BIN"
@@ -18,8 +32,10 @@ BIN=$(readlink -f "$BIN")
 if [ ! -f dist/index.html ]; then npm run build --silent || fail "npm run build failed"; fi
 
 WORK=$(mktemp -d)
-SHELL_PID=""
-NODE_PID=""
+BUS_PID=""
+# Every process this script started and has not yet seen end, so that a failure never leaves a shell or a server behind.
+TRACKED_SHELLS=()
+TRACKED_NODES=()
 
 # The process is alive and not a zombie (an orphan can wait for its reaper a moment).
 alive() {
@@ -27,61 +43,281 @@ alive() {
   [ "$(sed 's/.*) //' "/proc/$1/stat" | cut -c1)" != "Z" ]
 }
 
+reap() {
+  local pid
+  for pid in ${TRACKED_NODES[@]+"${TRACKED_NODES[@]}"}; do
+    if alive "$pid"; then kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true; fi
+  done
+  for pid in ${TRACKED_SHELLS[@]+"${TRACKED_SHELLS[@]}"}; do
+    if alive "$pid"; then kill -KILL "$pid" 2>/dev/null || true; fi
+  done
+  TRACKED_SHELLS=()
+  TRACKED_NODES=()
+}
+
 cleanup() {
-  if [ -n "$NODE_PID" ] && alive "$NODE_PID"; then kill -KILL -- "-$NODE_PID" 2>/dev/null || kill -KILL "$NODE_PID" 2>/dev/null || true; fi
-  if [ -n "$SHELL_PID" ] && alive "$SHELL_PID"; then kill -KILL "$SHELL_PID" 2>/dev/null || true; fi
+  reap
+  if [ -n "$BUS_PID" ] && alive "$BUS_PID"; then kill "$BUS_PID" 2>/dev/null || true; fi
   wait 2>/dev/null || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
 
-# The shell creates the data directory itself (mode 0700), so a fresh path exercises that too.
-export THECOMPANY_DIR="$WORK/data"
-LOG="$THECOMPANY_DIR/shell.log"
-
 # exec keeps the recorded pid the shell's own, under xvfb-run or not.
 LAUNCH='echo $$ > "$1/shell.pid"; exec "$2"'
-if [ "${SMOKE_DISPLAY:-xvfb}" = "native" ]; then
-  bash -c "$LAUNCH" _ "$WORK" "$BIN" >"$WORK/shell.out" 2>&1 &
-else
-  # GTK prefers Wayland when WAYLAND_DISPLAY is set, which would open the window on the real session instead of the virtual one
-  env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a bash -c "$LAUNCH" _ "$WORK" "$BIN" >"$WORK/shell.out" 2>&1 &
-fi
-LAUNCHER_PID=$!
 
-for _ in $(seq 1 100); do [ -s "$WORK/shell.pid" ] && break; sleep 0.1; done
-[ -s "$WORK/shell.pid" ] || fail "the shell did not start; output: $(tail -n 5 "$WORK/shell.out" 2>/dev/null)"
-SHELL_PID=$(cat "$WORK/shell.pid")
+# start_shell DIR [VAR=value ...]: launches the shell in the background with THECOMPANY_DIR=DIR/data and the extra
+# variables, on a virtual display unless SMOKE_DISPLAY=native. Sets SHELL_PID (the shell's own pid) and LAUNCHER_PID.
+start_shell() {
+  local dir=$1
+  shift
+  mkdir -p "$dir"
+  rm -f "$dir/shell.pid"
+  if [ "${SMOKE_DISPLAY:-xvfb}" = "native" ]; then
+    env THECOMPANY_DIR="$dir/data" "$@" bash -c "$LAUNCH" _ "$dir" "$BIN" >>"$dir/shell.out" 2>&1 &
+  else
+    # GTK prefers Wayland when WAYLAND_DISPLAY is set, which would open the window on the real session instead of the virtual one
+    env -u WAYLAND_DISPLAY GDK_BACKEND=x11 THECOMPANY_DIR="$dir/data" "$@" xvfb-run -a bash -c "$LAUNCH" _ "$dir" "$BIN" >>"$dir/shell.out" 2>&1 &
+  fi
+  LAUNCHER_PID=$!
+  for _ in $(seq 1 100); do [ -s "$dir/shell.pid" ] && break; sleep 0.1; done
+  [ -s "$dir/shell.pid" ] || fail "the shell did not start; output: $(tail -n 5 "$dir/shell.out" 2>/dev/null)"
+  SHELL_PID=$(cat "$dir/shell.pid")
+  TRACKED_SHELLS+=("$SHELL_PID")
+}
 
-# 1. the window loaded the office from the child (the final URL after /pair redirects to /, without a query string)
-loaded=""
-for _ in $(seq 1 180); do
-  if [ -f "$LOG" ] && grep -Eq 'page-loaded http://127\.0\.0\.1:[0-9]+/$' "$LOG"; then loaded=1; break; fi
-  kill -0 "$LAUNCHER_PID" 2>/dev/null || fail "the shell exited before the office loaded; output: $(tail -n 5 "$WORK/shell.out" 2>/dev/null)"
-  sleep 0.5
-done
-[ -n "$loaded" ] || fail "no 'page-loaded http://127.0.0.1:PORT/' line in shell.log after 90 s; log: $(cat "$LOG" 2>/dev/null)"
-
-# 2. the secret is the server's own file, and it is nowhere else
-[ -s "$THECOMPANY_DIR/secret" ] || fail "the secret file is missing under the data directory"
-SECRET=$(tr -d '[:space:]' < "$THECOMPANY_DIR/secret")
-[ -n "$SECRET" ] || fail "the secret file is empty"
-if grep -qF "$SECRET" "$LOG"; then fail "the pairing secret appears in shell.log"; fi
-if grep -qF "$SECRET" "$WORK/shell.out"; then fail "the pairing secret appears in the shell's output"; fi
-
-NODE_PID=$(sed -n 's/.*node-ready port=[0-9]* pid=\([0-9][0-9]*\).*/\1/p' "$LOG" | tail -n 1)
-[ -n "$NODE_PID" ] || fail "no node-ready line with a pid in shell.log"
-alive "$NODE_PID" || fail "the node child $NODE_PID is not running"
-
-for pid in "$SHELL_PID" "$NODE_PID"; do
-  for file in cmdline environ; do
-    if tr '\0' '\n' < "/proc/$pid/$file" | grep -qF "$SECRET"; then fail "the pairing secret appears in /proc/$pid/$file"; fi
+# wait_for DIR PATTERN SECONDS: waits for an extended-regex match in DIR/data/shell.log; fails if the launcher exits first.
+wait_for() {
+  local dir=$1 pattern=$2 seconds=$3
+  for _ in $(seq 1 $((seconds * 2))); do
+    if [ -f "$dir/data/shell.log" ] && grep -Eq "$pattern" "$dir/data/shell.log"; then return 0; fi
+    kill -0 "$LAUNCHER_PID" 2>/dev/null || fail "the shell exited before '$pattern' appeared; output: $(tail -n 5 "$dir/shell.out" 2>/dev/null)"
+    sleep 0.5
   done
+  fail "no '$pattern' line in shell.log after $seconds s; log: $(cat "$dir/data/shell.log" 2>/dev/null)"
+}
+
+# node_pid_of DIR: the last node pid the shell logged as ready.
+node_pid_of() {
+  local pid
+  pid=$(sed -n 's/.*node-ready port=[0-9]* pid=\([0-9][0-9]*\).*/\1/p' "$1/data/shell.log" | tail -n 1)
+  [ -n "$pid" ] || fail "no node-ready line with a pid in shell.log"
+  TRACKED_NODES+=("$pid")
+  echo "$pid"
+}
+
+# wait_gone PID SECONDS: true when the process is gone (or a zombie) within the time.
+wait_gone() {
+  for _ in $(seq 1 $(($2 * 10))); do alive "$1" || return 0; sleep 0.1; done
+  return 1
+}
+
+want_case() { [ -z "${SMOKE_CASES:-}" ] || [[ " $SMOKE_CASES " == *" $1 "* ]]; }
+
+case_tracer() {
+  CASE=tracer
+  local dir="$WORK/tracer" data="$WORK/tracer/data"
+  start_shell "$dir"
+  # 1. the window loaded the office from the child (the final URL after /pair redirects to /, without a query string)
+  wait_for "$dir" 'page-loaded http://127\.0\.0\.1:[0-9]+/$' 90
+  # 2. the secret is the server's own file, and it is nowhere else
+  [ -s "$data/secret" ] || fail "the secret file is missing under the data directory"
+  local secret
+  secret=$(tr -d '[:space:]' < "$data/secret")
+  [ -n "$secret" ] || fail "the secret file is empty"
+  if grep -qF "$secret" "$data/shell.log"; then fail "the pairing secret appears in shell.log"; fi
+  if grep -qF "$secret" "$dir/shell.out"; then fail "the pairing secret appears in the shell's output"; fi
+  local node
+  node=$(node_pid_of "$dir")
+  alive "$node" || fail "the node child $node is not running"
+  local pid file
+  for pid in "$SHELL_PID" "$node"; do
+    for file in cmdline environ; do
+      if tr '\0' '\n' < "/proc/$pid/$file" | grep -qF "$secret"; then fail "the pairing secret appears in /proc/$pid/$file"; fi
+    done
+  done
+  # 3. SIGTERM to the shell: the stdin pipe closes and the child's watchdog stops the server
+  kill -TERM "$SHELL_PID"
+  wait_gone "$node" 15 || fail "the node child $node survived SIGTERM of the shell for 15 s"
+  echo "PASS tracer"
+}
+
+case_kill9() {
+  CASE=kill-9
+  local dir="$WORK/kill9"
+  start_shell "$dir"
+  wait_for "$dir" 'node-ready port=' 90
+  local node
+  node=$(node_pid_of "$dir")
+  alive "$node" || fail "the node child $node is not running"
+  # no chance to run any cleanup: the child must notice by itself that its parent is gone
+  kill -KILL "$SHELL_PID"
+  wait_gone "$node" 15 || fail "the node child $node survived SIGKILL of the shell for 15 s"
+  echo "PASS kill-9"
+}
+
+case_lock() {
+  CASE=lock
+  local dir="$WORK/lock" rc=0
+  start_shell "$dir"
+  wait_for "$dir" 'node-ready port=' 90
+  local node
+  node=$(node_pid_of "$dir")
+  # a second shell on the same data directory, in the foreground: it must give up by itself
+  if [ "${SMOKE_DISPLAY:-xvfb}" = "native" ]; then
+    timeout 15 env THECOMPANY_DIR="$dir/data" "$BIN" >"$dir/second.out" 2>&1 || rc=$?
+  else
+    timeout 15 env -u WAYLAND_DISPLAY GDK_BACKEND=x11 THECOMPANY_DIR="$dir/data" xvfb-run -a "$BIN" >"$dir/second.out" 2>&1 || rc=$?
+  fi
+  [ "$rc" = "2" ] || fail "the second shell exited with code $rc, expected 2 within 10 s; output: $(tail -n 5 "$dir/second.out")"
+  [ "$(grep -c 'node-ready port=' "$dir/data/shell.log")" = "1" ] || fail "the second shell started a node child; log: $(cat "$dir/data/shell.log")"
+  alive "$SHELL_PID" || fail "the first shell stopped"
+  alive "$node" || fail "the first node child stopped"
+  kill -TERM "$SHELL_PID"
+  wait_gone "$node" 15 || fail "the node child $node survived SIGTERM of the shell for 15 s"
+  echo "PASS lock"
+}
+
+case_port_reuse() {
+  CASE=port-reuse
+  local dir="$WORK/ports"
+  start_shell "$dir"
+  wait_for "$dir" 'node-ready port=' 90
+  local node first
+  node=$(node_pid_of "$dir")
+  first=$(sed -n 's/.*node-ready port=\([0-9]*\) .*/\1/p' "$dir/data/shell.log" | tail -n 1)
+  kill -TERM "$SHELL_PID"
+  wait_gone "$node" 15 || fail "the node child $node survived SIGTERM of the shell for 15 s"
+  [ -s "$dir/data/shell.json" ] || fail "shell.json was not written"
+  # the same data directory again: the saved port is free once the first server is gone. The first run's log is set aside
+  # so that the wait below sees only the second run's lines.
+  mv "$dir/data/shell.log" "$dir/data/shell.log.first"
+  start_shell "$dir"
+  wait_for "$dir" 'node-ready port=' 90
+  local second
+  second=$(sed -n 's/.*node-ready port=\([0-9]*\) .*/\1/p' "$dir/data/shell.log" | tail -n 1)
+  node=$(node_pid_of "$dir")
+  [ "$first" = "$second" ] || fail "the port changed across a relaunch: $first, then $second"
+  kill -TERM "$SHELL_PID"
+  wait_gone "$node" 15 || fail "the node child $node survived SIGTERM of the shell for 15 s"
+  echo "PASS port-reuse"
+}
+
+case_server_failed() {
+  CASE=server-failed
+  local dir="$WORK/failed"
+  # a Node that reports a good version and then dies at once with an error line
+  cat > "$WORK/dying-node" <<'EOF'
+#!/bin/sh
+if [ "$1" = "--version" ]; then echo v22.18.0; exit 0; fi
+echo "smoke: the server cannot start" >&2
+exit 1
+EOF
+  chmod +x "$WORK/dying-node"
+  start_shell "$dir" THECOMPANY_NODE="$WORK/dying-node"
+  wait_for "$dir" 'node-failed' 60
+  local log="$dir/data/shell.log"
+  grep -q 'node-exited-early attempt=1' "$log" || fail "no first attempt in shell.log: $(cat "$log")"
+  grep -q 'node-exited-early attempt=2' "$log" || fail "no retry in shell.log: $(cat "$log")"
+  # the window was sent to the splash in the failure state, with the server's first error line as detail
+  local loaded=""
+  for _ in $(seq 1 40); do
+    if grep -Eq 'page-loaded tauri://localhost/index\.html\?state=server-failed&detail=smoke' "$log"; then loaded=1; break; fi
+    sleep 0.5
+  done
+  [ -n "$loaded" ] || fail "the window did not show the server-failed splash; log: $(cat "$log")"
+  grep -q 'smoke: the server cannot start' "$dir/shell.out" || fail "the server's stderr was not echoed"
+  kill -TERM "$SHELL_PID"
+  echo "PASS server-failed"
+}
+
+case_single_instance() {
+  CASE=single-instance
+  if ! command -v dbus-daemon >/dev/null 2>&1; then echo "SKIP single-instance (no dbus-daemon)"; return 0; fi
+  local dir="$WORK/single" rc=0
+  mkdir -p "$dir/home"
+  # a private session bus, so that the plugin's D-Bus name never meets the user's own
+  dbus-daemon --session --nofork --print-address=3 3>"$WORK/bus-address" >/dev/null 2>&1 &
+  BUS_PID=$!
+  for _ in $(seq 1 50); do [ -s "$WORK/bus-address" ] && break; sleep 0.1; done
+  [ -s "$WORK/bus-address" ] || fail "the private session bus did not start"
+  local bus
+  bus=$(head -n 1 "$WORK/bus-address")
+  # THECOMPANY_DIR unset: the data directory is $HOME/.thecompany, here under the scratch dir. start_shell sets it, so
+  # launch by hand.
+  mkdir -p "$dir"
+  rm -f "$dir/shell.pid"
+  if [ "${SMOKE_DISPLAY:-xvfb}" = "native" ]; then
+    env -u THECOMPANY_DIR HOME="$dir/home" DBUS_SESSION_BUS_ADDRESS="$bus" bash -c "$LAUNCH" _ "$dir" "$BIN" >>"$dir/shell.out" 2>&1 &
+  else
+    env -u WAYLAND_DISPLAY -u THECOMPANY_DIR GDK_BACKEND=x11 HOME="$dir/home" DBUS_SESSION_BUS_ADDRESS="$bus" xvfb-run -a bash -c "$LAUNCH" _ "$dir" "$BIN" >>"$dir/shell.out" 2>&1 &
+  fi
+  LAUNCHER_PID=$!
+  for _ in $(seq 1 100); do [ -s "$dir/shell.pid" ] && break; sleep 0.1; done
+  [ -s "$dir/shell.pid" ] || fail "the shell did not start; output: $(tail -n 5 "$dir/shell.out" 2>/dev/null)"
+  SHELL_PID=$(cat "$dir/shell.pid")
+  TRACKED_SHELLS+=("$SHELL_PID")
+  local log="$dir/home/.thecompany/shell.log"
+  for _ in $(seq 1 180); do [ -f "$log" ] && grep -q 'node-ready port=' "$log" && break; sleep 0.5; done
+  grep -q 'node-ready port=' "$log" || fail "the first shell did not get ready; log: $(cat "$log" 2>/dev/null)"
+  local node
+  node=$(sed -n 's/.*node-ready port=[0-9]* pid=\([0-9][0-9]*\).*/\1/p' "$log" | tail -n 1)
+  TRACKED_NODES+=("$node")
+  # the second launch of the same app: it hands over to the first and exits at once
+  if [ "${SMOKE_DISPLAY:-xvfb}" = "native" ]; then
+    timeout 15 env -u THECOMPANY_DIR HOME="$dir/home" DBUS_SESSION_BUS_ADDRESS="$bus" "$BIN" >"$dir/second.out" 2>&1 || rc=$?
+  else
+    timeout 15 env -u WAYLAND_DISPLAY -u THECOMPANY_DIR GDK_BACKEND=x11 HOME="$dir/home" DBUS_SESSION_BUS_ADDRESS="$bus" xvfb-run -a "$BIN" >"$dir/second.out" 2>&1 || rc=$?
+  fi
+  [ "$rc" = "0" ] || fail "the second launch exited with code $rc, expected 0 (handed over to the first); output: $(tail -n 5 "$dir/second.out")"
+  [ "$(grep -c 'node-ready port=' "$log")" = "1" ] || fail "the second launch started a node child; log: $(cat "$log")"
+  alive "$SHELL_PID" || fail "the first shell stopped"
+  alive "$node" || fail "the first node child stopped"
+  kill -TERM "$SHELL_PID"
+  wait_gone "$node" 15 || fail "the node child $node survived SIGTERM of the shell for 15 s"
+  kill "$BUS_PID" 2>/dev/null || true
+  BUS_PID=""
+  echo "PASS single-instance"
+}
+
+case_wayland_app_id() {
+  CASE=wayland-app-id
+  if [ -z "${WAYLAND_DISPLAY:-}" ]; then echo "SKIP wayland-app-id"; return 0; fi
+  local dir="$WORK/wayland" expected="io.github.ilpanich.thecompany" got=""
+  mkdir -p "$dir"
+  rm -f "$dir/shell.pid"
+  # the real Wayland display of this environment (nested or virtual compositors keep it off the user's screen)
+  env GDK_BACKEND=wayland WAYLAND_DEBUG=client THECOMPANY_DIR="$dir/data" bash -c "$LAUNCH" _ "$dir" "$BIN" >"$dir/shell.out" 2>&1 &
+  LAUNCHER_PID=$!
+  for _ in $(seq 1 100); do [ -s "$dir/shell.pid" ] && break; sleep 0.1; done
+  [ -s "$dir/shell.pid" ] || fail "the shell did not start"
+  SHELL_PID=$(cat "$dir/shell.pid")
+  TRACKED_SHELLS+=("$SHELL_PID")
+  for _ in $(seq 1 40); do
+    got=$(grep -m1 -o 'set_app_id("[^"]*")' "$dir/shell.out" 2>/dev/null | head -n 1 || true)
+    [ -n "$got" ] && break
+    kill -0 "$LAUNCHER_PID" 2>/dev/null || break
+    sleep 0.5
+  done
+  local node=""
+  node=$(sed -n 's/.*node-ready port=[0-9]* pid=\([0-9][0-9]*\).*/\1/p' "$dir/data/shell.log" 2>/dev/null | tail -n 1 || true)
+  [ -n "$node" ] && TRACKED_NODES+=("$node")
+  kill -TERM "$SHELL_PID" 2>/dev/null || true
+  [ -n "$got" ] || fail "no set_app_id request within 20 s; is the window on Wayland? output: $(tail -n 3 "$dir/shell.out")"
+  [ "$got" = "set_app_id(\"$expected\")" ] || fail "the Wayland app id is $got, expected set_app_id(\"$expected\") (SHELL-06 at risk; never change APP_ID to match, D-02 is one-way)"
+  echo "PASS wayland-app-id"
+}
+
+for name in tracer kill-9 lock port-reuse server-failed single-instance wayland-app-id; do
+  want_case "$name" || continue
+  case "$name" in
+    tracer) case_tracer ;;
+    kill-9) case_kill9 ;;
+    lock) case_lock ;;
+    port-reuse) case_port_reuse ;;
+    server-failed) case_server_failed ;;
+    single-instance) case_single_instance ;;
+    wayland-app-id) case_wayland_app_id ;;
+  esac
+  reap
 done
-
-# 3. SIGTERM to the shell: the stdin pipe closes and the child's watchdog stops the server
-kill -TERM "$SHELL_PID"
-for _ in $(seq 1 150); do alive "$NODE_PID" || break; sleep 0.1; done
-if alive "$NODE_PID"; then fail "the node child $NODE_PID survived SIGTERM of the shell for 15 s"; fi
-
-echo "PASS tracer"

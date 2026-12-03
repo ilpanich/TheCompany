@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-local",
+  "description": "Window main only. In Phase 1 the Node-served origin gets no IPC: zero permissions, no remote key.",
+  "windows": ["main"],
+  "platforms": ["linux"],
+  "permissions": []
+}

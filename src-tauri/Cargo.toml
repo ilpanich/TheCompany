@@ -17,6 +17,9 @@ tauri-build = "=2.8.0"
 tauri = "=2.13.0"
 serde_json = "1"
 
+[dev-dependencies]
+serde_json = "1"
+
 [features]
 # A production-mode binary (frontend embedded, no dev server) without the npm CLI: `cargo build --release --features custom-protocol`.
 custom-protocol = ["tauri/custom-protocol"]

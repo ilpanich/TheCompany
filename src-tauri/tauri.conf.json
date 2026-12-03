@@ -8,7 +8,11 @@
   },
   "app": {
     "withGlobalTauri": false,
-    "windows": []
+    "windows": [],
+    "security": {
+      "capabilities": ["main-local"],
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    }
   },
   "bundle": {
     "active": false,

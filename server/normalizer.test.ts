@@ -55,7 +55,7 @@ describe('Normalizer on fast mode', () => {
   });
 
   it('reads a real start without the opt-in (2.1.305)', () => {
-    const lines = readFixture('bash-background');
+    const lines = readFixture('bash-background') as Record<string, unknown>[];
     assert.equal(blocks(lines)[0], 'sdk_opt_in_required');
   });
 });

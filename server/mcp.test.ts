@@ -65,8 +65,6 @@ function fakeApi() {
     setPending: (id, items) => { done.push(`pending ${id} ${JSON.stringify(items)}`); return []; },
     finish: (id, quiet) => { done.push(`finish ${id}${quiet ? ' quiet' : ''}`); },
     switchBrowser: (id, browser) => { done.push(`browser ${id} ${browser}`); return browser === 'shared' ? 'same' : 'switching'; },
-    sendFile: async (bot, file) => { done.push(`file ${bot} ${file}`); },
-    bots: () => [{ id: 'bot00001', name: 'iMD', username: 'imd_juyin_bot' }],
     mods: () => mods,
     modGuide: () => '# the rules',
     createMod: async (request, bySession) => {
@@ -92,7 +90,6 @@ function fakeApi() {
 
 const S1: Caller = { session: 's1' };
 const EXTERNAL: Caller = { external: true };
-const BOT: Caller = { messenger: 'bot00001' };
 
 const call = async (api: OpenSpaceApi, method: string, params: Record<string, unknown> = {}, caller: Caller = S1) => {
   const reply = await handleMcp(api, caller, JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), '1.0.0');
@@ -108,7 +105,7 @@ describe('the open-space MCP server', () => {
   it('lets the external program alone follow the sessions and answer them, never a request for keys', async () => {
     const { api, done } = fakeApi();
     const external = (await call(api, 'tools/list', {}, EXTERNAL)).result!.tools as { name: string }[];
-    assert.equal(external.length, TOOLS.length - 5, 'all but send_file, for a chat, and what a session does to itself');
+    assert.equal(external.length, TOOLS.length - 4, 'all but what a session does to itself');
     assert.ok(external.every((each) => !('for' in each)));
     assert.ok(!toolsFor(S1).some((each) => ['list_sessions', 'send_message', 'answer_permission', 'stop_session'].includes(each.name)));
     assert.equal((await tool(api, 'answer_permission', { sessionId: 's5', requestId: 'r1', decision: 'allow' })).isError, true, 'a session cannot approve');
@@ -129,35 +126,20 @@ describe('the open-space MCP server', () => {
     assert.equal((await tool(api, 'stop_session', { sessionId: 'nope' }, EXTERNAL)).isError, true);
     await tool(api, 'rest_session', { sessionId: 's5' }, EXTERNAL);
     assert.equal((await tool(api, 'rest_session', { sessionId: 'nope' }, EXTERNAL)).isError, true);
-    assert.deepEqual(done, ['answer s5 r1 allow', 'reply s5 r2 {"Which?":"A"}', 'send s5 Go', 'stop s5', 'rest s5']);
+    await tool(api, 'set_remote', { sessionId: 's5', enabled: true }, EXTERNAL);
+    assert.equal((await tool(api, 'send_file', { path: '/work/app/shot.png' }, S1)).isError, true, 'no tool sends a file to a chat any more');
+    assert.deepEqual(done, ['answer s5 r1 allow', 'reply s5 r2 {"Which?":"A"}', 'send s5 Go', 'stop s5', 'rest s5', 'remote s5 true']);
   });
 
   it('gives rest_session to those who follow the sessions, never to a session', () => {
     assert.ok(toolsFor(EXTERNAL).some((each) => each.name === 'rest_session'));
-    assert.ok(toolsFor(BOT).some((each) => each.name === 'rest_session'));
     assert.ok(!toolsFor(S1).some((each) => each.name === 'rest_session'));
-  });
-
-  it('lets a messenger\'s agent follow, write to and stop the sessions, send files, but never answer them; a session send files too', async () => {
-    const { api, done } = fakeApi();
-    const names = toolsFor(BOT).map((each) => each.name);
-    assert.ok(['list_sessions', 'send_message', 'stop_session', 'set_remote', 'send_file', 'create_session'].every((name) => names.includes(name)));
-    assert.ok(!names.includes('answer_permission'));
-    assert.equal((await tool(api, 'answer_permission', { sessionId: 's5', requestId: 'r1', decision: 'allow' }, BOT)).isError, true);
-    assert.equal((await tool(api, 'create_trigger', { name: 'Push', prompt: 'Go', kind: 'cron', cwd: '/work/app', allowedTools: ['Edit'] }, BOT)).isError, true, 'nor give a trigger rights');
-    await tool(api, 'set_remote', { sessionId: 's5', enabled: true }, BOT);
-    await tool(api, 'send_file', { path: '/work/app/shot.png' }, BOT);
-    await tool(api, 'send_file', { path: '/work/app/report.pdf' }, S1);
-    await tool(api, 'send_file', { path: '/work/app/a.png', bot: '@imd_juyin_bot' }, S1);
-    assert.match((await tool(api, 'send_file', { path: '/work/app/a.png', bot: 'Perso' }, S1)).text, /iMD/, 'an unknown bot names the known ones');
-    assert.deepEqual(done, ['remote s5 true', 'file bot00001 /work/app/shot.png', 'file bot00001 /work/app/report.pdf', 'file bot00001 /work/app/a.png'], 'a session sends to the only bot, or the one named');
   });
 
   it('lets a session switch its own browser, never a trigger\'s', async () => {
     const { api, done } = fakeApi();
     assert.ok(toolsFor(S1).some((each) => each.name === 'switch_browser'));
     assert.ok(!toolsFor(EXTERNAL).some((each) => each.name === 'switch_browser'));
-    assert.ok(!toolsFor(BOT).some((each) => each.name === 'switch_browser'));
     assert.match((await tool(api, 'switch_browser', { browser: 'chrome', reason: 'tz-arcade' }, S1)).text, /tour/);
     assert.equal((await tool(api, 'switch_browser', { browser: 'shared', reason: 'x' }, S1)).isError, false);
     assert.equal((await tool(api, 'switch_browser', { browser: 'firefox', reason: 'x' }, S1)).isError, true);
@@ -258,11 +240,6 @@ describe('the open-space MCP server', () => {
     assert.equal(updated.isError, false);
     assert.equal(triggers[0].enabled, false);
     assert.equal(triggers[0].prompt, 'Check the house.', 'what is not given stays');
-    assert.equal((await tool(api, 'update_trigger', { id: triggers[0].id, messengers: ['imd'] })).isError, false);
-    assert.deepEqual(triggers[0].messengers, ['bot00001'], 'a bot is named as the user knows it');
-    assert.match((await tool(api, 'list_triggers')).text, /"messengers": \[\s*"iMD"\s*\]/);
-    assert.equal((await tool(api, 'update_trigger', { id: triggers[0].id, messengers: ['@IMD_juyin_bot'] })).isError, false);
-    assert.match((await tool(api, 'update_trigger', { id: triggers[0].id, messengers: ['Perso'] })).text, /iMD/, 'an unknown bot names the known ones');
     assert.equal((await tool(api, 'delete_trigger', { id: triggers[0].id })).isError, false);
     assert.equal(triggers.length, 0);
     assert.equal((await tool(api, 'delete_trigger', { id: 'abcdef1234' })).isError, true);

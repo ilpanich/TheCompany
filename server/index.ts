@@ -27,7 +27,7 @@ import { createWebServer } from './http.ts';
 import { parseClientMessage } from './messages.ts';
 import { allowPhone, forgetPhone, loopbackPolicy, readOrCreateSecret } from './security.ts';
 import { findTailscale, readTailscaleName, serveBridge, serveMods, stopServing } from './tailscale.ts';
-import { listProjectDirectories, resolveAllowedDirectory, resolveInside, suggestRoots } from './paths.ts';
+import { resolveAllowedDirectory, suggestRoots } from './paths.ts';
 import { changeFiles, fileAt, listFolder, readSessionFile, revealFile, writeSessionFile } from './files.ts';
 import { pathFinder } from './file-mentions.ts';
 import { windowsKnownFolders } from './system-folders.ts';
@@ -35,9 +35,7 @@ import { SessionManager, TrustNeeded } from './sessions.ts';
 import { UsageLedger } from './usage.ts';
 import { prepareSounds, soundsFolder } from './sounds.ts';
 import { attachmentsFolder } from './attachments.ts';
-import { saveUpload, uploadsFolder } from './uploads.ts';
-import { Messengers } from './messengers.ts';
-import { createMessengerAgent } from './messenger-agent.ts';
+import { uploadsFolder } from './uploads.ts';
 import { notify } from './notifier.ts';
 import { setServerLanguage, st } from './i18n/index.ts';
 import { Settings } from './settings.ts';
@@ -50,7 +48,7 @@ import { Triggers } from './triggers.ts';
 import { KeyFile } from './key-file.ts';
 import { migrateShelf, pruneShelf, readVaultOwners, Vault, VaultShelf, writeVaultOwners, type KeyShelf } from './vault.ts';
 import { projectOf } from './worktrees.ts';
-import { ExternalKey, handleMcp, MCP_SETTINGS, messengerMcpKey, openSpaceMcpConfig, sessionMcpKey, type OpenSpaceApi } from './mcp.ts';
+import { ExternalKey, handleMcp, MCP_SETTINGS, openSpaceMcpConfig, sessionMcpKey, type OpenSpaceApi } from './mcp.ts';
 import { parseTriggerInput, ROLE_NAME, type TriggersState } from '../shared/triggers.ts';
 import { parsePreferences } from './settings.ts';
 import { controlMusic, installedMusicApps, musicLibrary, nowPlaying } from './music.ts';
@@ -194,7 +192,7 @@ function secretsEnv(sessionId: string): Record<string, string> {
 }
 
 /** Open Space's keys: no session's file tools reach them (claude-process.ts hiddenRules) */
-const HIDDEN_FILES = [...['secret', 'mcp-key', 'trigger-keys.json', 'mods-env.json', 'messengers.json'].map((file) => path.join(config.dataDir, file)), ...(vaultAt ? [vaultAt.file] : [])];
+const HIDDEN_FILES = [...['secret', 'mcp-key', 'trigger-keys.json', 'mods-env.json'].map((file) => path.join(config.dataDir, file)), ...(vaultAt ? [vaultAt.file] : [])];
 
 const crew = new Crew(path.join(config.dataDir, 'crew.json'));
 await crew.load();
@@ -266,36 +264,6 @@ async function startSession(options: SessionOptions, started: Parameters<typeof 
   return { session, takenName: asked && taken.has(asked) ? asked : null };
 }
 
-/** The user's chat bots (server/messengers.ts): Open Space's only outgoing connection, to Telegram, once one is added. */
-const messengers = new Messengers({
-  file: path.join(config.dataDir, 'messengers.json'),
-  sessions: () => sessions.list(),
-  events: (sessionId, after) => sessions.logSince(sessionId, after).events,
-  lastWords: (sessionId) => mcpApi.lastWords(sessionId).slice(0, 3000),
-  quiet: (sessionId) => sessions.finishesQuietly(sessionId),
-  triggers: () => triggers.list(),
-  answer: (sessionId, requestId, decision) => sessions.answer(sessionId, requestId, decision),
-  reply: (sessionId, requestId, answers) => sessions.reply(sessionId, requestId, answers),
-  send: (sessionId, text, files) => sessions.send(sessionId, text, [], files),
-  interrupt: (sessionId) => sessions.interrupt(sessionId),
-  remote: (sessionId, enabled) => mcpApi.remote(sessionId, enabled),
-  fire: (triggerId, payload) => triggers.fire(triggerId, 'manual', payload),
-  startSession: (cwd, prompt) => mcpApi.startSession({ cwd, prompt, remote: true }),
-  folders: () => listProjectDirectories(config.roots),
-  saveUpload: (name, bytes) => saveUpload(uploadsFolder(config.dataDir), name, bytes),
-  attachment: (stored) => resolveInside(attachmentsFolder(config.dataDir), path.basename(stored)),
-  agent: claude
-    ? createMessengerAgent(claude, buildClaudeEnvironment(process.env, config.passthrough), {
-      folder: path.join(config.dataDir, 'messenger-agent'), hidden: HIDDEN_FILES, failed: st.messengers.agentFailed,
-      mcpUrl: (botId) => `http://${HOST}:${config.port}/mcp/messenger/${botId}/${messengerMcpKey(secret, botId)}`,
-    })
-    : async (_bot, _text, conversation) => ({ text: st.messengers.agentFailed, conversation }),
-  // the same path as the box in Open Space (the page's `secrets` message)
-  giveSecrets: (sessionId, requestId, entries) => sessions.giveSecrets(sessionId, requestId, entries),
-  onChange: () => broadcast(triggersMessage()),
-  log,
-});
-
 /** the keys each trigger hands its runs: in the vault, else in a file (server/key-file.ts) */
 const triggerKeys = await keyShelf('trigger', 'trigger-keys.json');
 
@@ -332,7 +300,6 @@ await triggers.load();
 // keys of triggers deleted before their keys went with them; not when triggers.json could not be read (its triggers are unknown)
 if (readableOrMissing(path.join(config.dataDir, 'triggers.json'))) pruneShelf(triggerKeys, (id) => !!triggers.get(id));
 triggers.start();
-messengers.start();
 /** the open-space MCP access of another program of this computer (server/mcp.ts) */
 const externalKey = new ExternalKey(path.join(config.dataDir, 'mcp-key'));
 /** the port that only answers webhooks, once it listens (config.hooksPort) */
@@ -343,7 +310,7 @@ const phone: { problem: PhoneProblem | null } = { problem: null };
 let phoneChange = Promise.resolve();
 const triggersMessage = (): ServerMessage => {
   const state: TriggersState = {
-    triggers: triggers.list(), runs: triggers.recentRuns(), messengers: messengers.list(), keys: triggerKeys.all(), hookBase: `http://${HOST}:${config.port}/hooks`, hooksPort,
+    triggers: triggers.list(), runs: triggers.recentRuns(), keys: triggerKeys.all(), hookBase: `http://${HOST}:${config.port}/hooks`, hooksPort,
     externalMcp: externalKey.current ? `http://${HOST}:${config.port}/mcp/external/${externalKey.current}` : null,
     phone: { address: phoneName && `https://${phoneName}`, link: phoneName && `https://${phoneName}/pair?secret=${secret}`, problem: phone.problem },
   };
@@ -397,7 +364,6 @@ const mcpApi: OpenSpaceApi = {
     await mods.remove(id);
     return true;
   },
-  bots: () => messengers.list().map(({ id, name, username }) => ({ id, name, username })),
   lastRuns: () => triggers.recentRuns(),
   saveTrigger: async (id, raw) => {
     const base = id ? triggers.get(id) : undefined;
@@ -457,12 +423,6 @@ const mcpApi: OpenSpaceApi = {
   setPending: (sessionId, items) => sessions.setPending(sessionId, items),
   finish: (sessionId, quiet) => sessions.finishAfterTurn(sessionId, quiet),
   switchBrowser: (sessionId, browser) => sessions.switchBrowserOnRequest(sessionId, browser),
-  sendFile: async (botId, file, caption) => {
-    const allowed = [...config.roots, attachmentsFolder(config.dataDir), uploadsFolder(config.dataDir)];
-    const found = path.isAbsolute(file) ? allowed.map((root) => resolveInside(root, file)).find(Boolean) : null;
-    if (!found || HIDDEN_FILES.includes(found) || !statSync(found).isFile()) throw new Error(st.messengers.fileRefused);
-    await messengers.sendFile(botId, found, caption);
-  },
 };
 
 
@@ -529,8 +489,8 @@ const { server, hooksServer, modsServer } = createWebServer({ policy, distDir: D
     answer: (sessionId, action, form) => answerSecrets({ sessionId, action, form }, {
       store: secretStore, roots: () => config.roots,
       ask: (id, names, why, card) => sessions.askSecrets(id, names, why, card),
-      // a run nobody follows on a chat bot cannot wait for an answer in the page
-      unattended: (id) => !!sessions.placeOf(id)?.trigger && !messengers.followedSession(id),
+      // a run nobody follows cannot wait for an answer in the page
+      unattended: (id) => !!sessions.placeOf(id)?.trigger,
       setCookie: (id, cookie, shared) => { browserOf(id, shared); return browsers.setCookie(id, cookie, shared); },
       signIn: (id, { url, username, password }) => { browserOf(id, false); return browsers.signIn(id, url, { username, password }); },
       type: (id, { value, url, shared, anyField }) => { browserOf(id, shared); return browsers.typeInto(id, value, url, shared, anyField); },
@@ -545,7 +505,6 @@ const { server, hooksServer, modsServer } = createWebServer({ policy, distDir: D
     key: (sessionId) => sessionMcpKey(secret, sessionId),
     known: (sessionId) => sessions.list().some((session) => session.id === sessionId && !session.untrusted),
     external: () => externalKey.current,
-    messenger: (botId) => (messengers.has(botId) ? messengerMcpKey(secret, botId) : null),
     handle: (caller, body) => handleMcp(mcpApi, caller, body, VERSION),
   },
 });
@@ -830,10 +789,6 @@ async function handle(message: ClientMessage, send: (message: ServerMessage) => 
       triggerKeys.set(message.id, message.entries);
       broadcast(triggersMessage());
       break;
-    case 'saveMessenger': messengers.save(message.id, message.messenger); break;
-    case 'deleteMessenger': messengers.remove(message.id); break;
-    case 'testMessenger': await messengers.test(message.id); break;
-    case 'relinkMessenger': messengers.relink(message.id); break;
     case 'saveKey': {
       if (!vault) break;
       const folder = message.scope.kind === 'project' ? resolveAllowedDirectory(message.scope.path, config.roots) : null;

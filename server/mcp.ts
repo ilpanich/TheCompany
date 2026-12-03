@@ -8,9 +8,7 @@
 // short list of harmless settings. Never: keys, secrets, the allowed folders, security, the folders' trust. A session's
 // calls go through Claude Code's permissions like any tool (its permission mode); the external program is the user's.
 // The external program alone also answers the sessions (a bot that relays the permissions to a phone): a session never
-// gets these tools, or it could approve its own requests. A messenger's agent (server/messengers.ts, at
-// /mcp/messenger/<bot>/<key>) follows the sessions, writes to them, stops them and sends files to its chat, but never
-// answers a permission: that stays the user's buttons. A request for keys (os-secret) is only answered from the page.
+// gets these tools, or it could approve its own requests. A request for keys (os-secret) is only answered from the page.
 import { createHmac, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -42,8 +40,6 @@ export const MCP_SETTINGS = [
 
 /** A session's key to the MCP server, from Open Space's secret. */
 export const sessionMcpKey = (secret: string, sessionId: string) => createHmac('sha256', secret).update(`mcp:${sessionId}`).digest('base64url');
-/** A messenger's agent's key to the MCP server. */
-export const messengerMcpKey = (secret: string, botId: string) => createHmac('sha256', secret).update(`mcp-messenger:${botId}`).digest('base64url');
 
 /** The --mcp-config that gives a session the open-space server. */
 export const openSpaceMcpConfig = (url: string) => JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: 'http', url } } });
@@ -73,10 +69,10 @@ export class ExternalKey {
   }
 }
 
-/** Who calls: a session (its id), the external program, or a messenger's agent (its bot's id). */
-export type Caller = { session: string } | { external: true } | { messenger: string };
-type Audience = 'session' | 'external' | 'messenger';
-const audienceOf = (caller: Caller): Audience => ('session' in caller ? 'session' : 'external' in caller ? 'external' : 'messenger');
+/** Who calls: a session (its id) or the external program. */
+export type Caller = { session: string } | { external: true };
+type Audience = 'session' | 'external';
+const audienceOf = (caller: Caller): Audience => ('session' in caller ? 'session' : 'external');
 
 /** What the tools reach of Open Space (index.ts). */
 export interface OpenSpaceApi {
@@ -109,12 +105,10 @@ export interface OpenSpaceApi {
   rename: (sessionId: string, name: string) => void;
   /** replaces what the session leaves pending with these lines, untrusted (shared/pending.ts tidies them); returns those the user removed before, left out */
   setPending: (sessionId: string, items: unknown[]) => string[];
-  /** closes the session once its turn ends (`quiet`: nothing in it for the user, the bots are not told it finished) */
+  /** closes the session once its turn ends (`quiet`: nothing in it for the user) */
   finish: (sessionId: string, quiet: boolean) => void;
   /** switch_browser, the user's yes given: the session goes on with that browser once its turn ends ('same': it has it) */
   switchBrowser: (sessionId: string, browser: AccountsBrowser) => 'switching' | 'same';
-  /** the user's bots, to name in a trigger's `messengers` */
-  bots: () => { id: string; name: string; username: string | null }[];
   mods: () => ModInfo[];
   /** a new mod's folder, and the session that writes it as the Mods panel makes them unless `bySession` is false (the caller writes it) */
   createMod: (request: string, bySession: boolean) => Promise<{ mod: ModInfo; sessionId: string | null }>;
@@ -126,14 +120,11 @@ export interface OpenSpaceApi {
   saveDashboards: (dashboards: Dashboard[]) => Promise<void>;
   /** puts the mod's folder in the Trash; false when there is no such mod */
   deleteMod: (id: string) => Promise<boolean>;
-  /** sends a file of an allowed folder to a bot's chat */
-  sendFile: (botId: string, file: string, caption: string) => Promise<void>;
 }
 
 /** `for`: who is given it (everyone when absent). */
 interface Tool { name: string; description: string; inputSchema: Json; annotations: Json; for?: readonly Audience[] }
 
-const FOLLOWERS: readonly Audience[] = ['external', 'messenger'];
 
 const triggerFields: Json = {
   name: { type: 'string', description: 'Short name shown in Open Space' },
@@ -148,8 +139,6 @@ const triggerFields: Json = {
   remote: { type: 'boolean', description: 'Remote Control on for each run (default true)' },
   browser: { type: 'string', enum: ['', ...ACCOUNTS_BROWSERS], description: 'The browser of the user\'s accounts its runs use: "chrome" (their own Chrome), "shared", or "" for the setting\'s. Only the external program sets it, never a session.' },
   allowedTools: { type: 'array', items: { type: 'string' }, description: 'Claude Code permission rules its runs use without asking, e.g. "Bash(git push *)". Only the external program sets them, never a session.' },
-  messengers: { type: 'array', items: { type: 'string' }, description: 'Bots told what its runs wait for and the files they send, by name or @username (the user\'s bots, Connections page in Open Space); [] for none' },
-  notifyDone: { type: 'boolean', description: 'Its bots are also told when a run finishes (default true)' },
   maxCost: { type: 'number', description: 'A run is stopped once it has spent this many dollars, estimated at list prices (0: no cap, the default)' },
   maxMinutes: { type: 'number', description: 'A run is stopped after this many minutes (0: no cap, the default)' },
   restrict: {
@@ -169,7 +158,7 @@ const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
 
 export const TOOLS: Tool[] = [
   { name: 'list_triggers', description: 'Lists Open Space triggers (scheduled or webhook-started sessions) and their latest runs.', inputSchema: { type: 'object', properties: {} }, annotations: read },
-  { name: 'create_trigger', description: 'Creates a trigger that starts an Open Space session on a schedule (cron) or from a webhook: for a task that comes back, never for a one-off one (to send the user a file now, send_file).', inputSchema: { type: 'object', properties: triggerFields, required: ['name', 'prompt', 'kind'] }, annotations: write },
+  { name: 'create_trigger', description: 'Creates a trigger that starts an Open Space session on a schedule (cron) or from a webhook: for a task that comes back, never for a one-off one.', inputSchema: { type: 'object', properties: triggerFields, required: ['name', 'prompt', 'kind'] }, annotations: write },
   { name: 'update_trigger', description: 'Changes an existing trigger; only the fields given change.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, ...triggerFields }, required: ['id'] }, annotations: write },
   { name: 'delete_trigger', description: 'Deletes a trigger for good (its past runs stay in their sessions).', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }, annotations: { ...write, destructiveHint: true } },
   { name: 'run_trigger', description: 'Starts a trigger\'s run now (a new session). A webhook trigger already running 3 queues it; a cron trigger whose previous run still works skips it.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }, annotations: write },
@@ -189,17 +178,17 @@ export const TOOLS: Tool[] = [
     inputSchema: { type: 'object', properties: { name: { type: 'string' }, jobs: { type: 'array', items: { type: 'string', enum: ['cyber', 'devops', 'tech', 'product', 'design', 'data', 'marketing', 'hr'] } } }, required: ['name'] },
     annotations: write,
   },
-  { name: 'list_sessions', for: FOLLOWERS, description: 'Lists the Open Space sessions: state (work, perm = waits for an answer, wait = done with its turn), what they wait for (permissions and questions, with their requestId) and what they said last. Poll it to relay permissions.', inputSchema: { type: 'object', properties: {} }, annotations: read },
-  { name: 'send_message', for: FOLLOWERS, description: 'Sends a message to a session, as if typed in Open Space (it waits for the end of a turn under way).', inputSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' } }, required: ['sessionId', 'text'] }, annotations: write },
+  { name: 'list_sessions', for: ['external'], description: 'Lists the Open Space sessions: state (work, perm = waits for an answer, wait = done with its turn), what they wait for (permissions and questions, with their requestId) and what they said last. Poll it to relay permissions.', inputSchema: { type: 'object', properties: {} }, annotations: read },
+  { name: 'send_message', for: ['external'], description: 'Sends a message to a session, as if typed in Open Space (it waits for the end of a turn under way).', inputSchema: { type: 'object', properties: { sessionId: { type: 'string' }, text: { type: 'string' } }, required: ['sessionId', 'text'] }, annotations: write },
   {
     name: 'answer_permission', for: ['external'],
     description: 'Answers what a session waits for (list_sessions): a permission with decision allow, deny or always (when canAlways), or a question with answers (question text to the label of the option chosen).',
     inputSchema: { type: 'object', properties: { sessionId: { type: 'string' }, requestId: { type: 'string' }, decision: { type: 'string', enum: ['allow', 'deny', 'always'] }, answers: { type: 'object' } }, required: ['sessionId', 'requestId'] },
     annotations: write,
   },
-  { name: 'stop_session', for: FOLLOWERS, description: 'Interrupts what a session is doing (like Stop in Open Space); it stays open and keeps its process, so its place among the live sessions too (rest_session frees it).', inputSchema: { type: 'object', properties: { sessionId: { type: 'string' } }, required: ['sessionId'] }, annotations: write },
-  { name: 'rest_session', for: FOLLOWERS, description: 'Puts a session to rest (like Rest in Open Space): its process and browser stop, which frees its place among the live sessions; a turn under way is cut short. Its conversation stays, and its next message wakes it up.', inputSchema: { type: 'object', properties: { sessionId: { type: 'string' } }, required: ['sessionId'] }, annotations: write },
-  { name: 'set_remote', for: FOLLOWERS, description: 'Turns Remote Control on or off for a session, to follow and answer it from the Claude app of the phone.', inputSchema: { type: 'object', properties: { sessionId: { type: 'string' }, enabled: { type: 'boolean' } }, required: ['sessionId', 'enabled'] }, annotations: write },
+  { name: 'stop_session', for: ['external'], description: 'Interrupts what a session is doing (like Stop in Open Space); it stays open and keeps its process, so its place among the live sessions too (rest_session frees it).', inputSchema: { type: 'object', properties: { sessionId: { type: 'string' } }, required: ['sessionId'] }, annotations: write },
+  { name: 'rest_session', for: ['external'], description: 'Puts a session to rest (like Rest in Open Space): its process and browser stop, which frees its place among the live sessions; a turn under way is cut short. Its conversation stays, and its next message wakes it up.', inputSchema: { type: 'object', properties: { sessionId: { type: 'string' } }, required: ['sessionId'] }, annotations: write },
+  { name: 'set_remote', for: ['external'], description: 'Turns Remote Control on or off for a session, to follow and answer it from the Claude app of the phone.', inputSchema: { type: 'object', properties: { sessionId: { type: 'string' }, enabled: { type: 'boolean' } }, required: ['sessionId', 'enabled'] }, annotations: write },
   // what a session does to itself only, nothing of the user's: read-only to Claude Code, so that a run in plan mode may too
   { name: 'rename_session', for: ['session'], description: 'Renames your own session in Open Space: a short name for what you work on, e.g. a ticket\'s key.', inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }, annotations: read },
   {
@@ -210,21 +199,15 @@ export const TOOLS: Tool[] = [
   },
   {
     name: SWITCH_BROWSER, for: ['session'],
-    description: 'Switches the browser of the user\'s accounts your session uses: "chrome" (the user\'s own Chrome, through Claude in Chrome, the default) or "shared" (Open Space\'s shared browser). Only when the user asked for it in this conversation or in your task, never on your own. The user confirms it in Open Space, Telegram or the Claude app; once it is done, end your turn: Open Space relaunches your session with that browser and tells you to go on.',
+    description: 'Switches the browser of the user\'s accounts your session uses: "chrome" (the user\'s own Chrome, through Claude in Chrome, the default) or "shared" (Open Space\'s shared browser). Only when the user asked for it in this conversation or in your task, never on your own. The user confirms it in Open Space or the Claude app; once it is done, end your turn: Open Space relaunches your session with that browser and tells you to go on.',
     inputSchema: { type: 'object', properties: { browser: { type: 'string', enum: [...ACCOUNTS_BROWSERS] }, reason: { type: 'string', description: 'What the user asked for, in a few words (shown to them with the confirmation)' } }, },
     annotations: write,
   },
   {
     name: 'finish_run', for: ['session'],
     description: 'For an automaton\'s run only: says your task is done and nothing waits for the user; your session closes at the end of this turn (its conversation stays in Resume).',
-    inputSchema: { type: 'object', properties: { quiet: { type: 'boolean', description: 'Nothing for the user: the bots are not told this run finished (the files you sent and an error still are). Default false' } } },
+    inputSchema: { type: 'object', properties: { quiet: { type: 'boolean', description: 'Nothing for the user in this run\'s end. Default false' } } },
     annotations: read,
-  },
-  {
-    name: 'send_file', for: ['session', 'messenger'],
-    description: 'Sends a file to the user\'s chat (a screenshot, a video, a PDF) right now: its absolute path, inside the folders Open Space allows or a file a session sent. For a one-off "send me this on Telegram"; never make a trigger for it.',
-    inputSchema: { type: 'object', properties: { path: { type: 'string' }, caption: { type: 'string' }, bot: { type: 'string', description: 'From a session: the bot, by name or @username (the user\'s bots, Connections page in Open Space); optional when there is only one; with several and none given by the user, ask them which' } }, required: ['path'] },
-    annotations: write,
   },
   { name: 'list_mods', description: 'Lists the Open Space mods: small windows the user\'s agents make (a page in a folder), with their id, name and folder.', inputSchema: { type: 'object', properties: {} }, annotations: read },
   {
@@ -259,33 +242,7 @@ const BUILD_IT_YOURSELF = 'Write the mod yourself in `folder`, following `guide`
   'Its address, to test it in your browser, is in `.address` there. If you cannot write in that folder, ask the user to allow it.';
 
 /** A trigger as an agent sees it: never its webhook token. */
-const shown = (api: OpenSpaceApi, { token: _token, ...trigger }: Trigger, runs: TriggerRun[]) => {
-  const bots = api.bots();
-  const messengers = trigger.messengers.map((id) => bots.find((bot) => bot.id === id)?.name ?? id);
-  return { ...trigger, messengers, lastRuns: runs.filter((run) => run.triggerId === trigger.id).slice(0, 3) };
-};
-
-/** A trigger's bots, named as the user knows them (name, @username) or by id. */
-function botIds(api: OpenSpaceApi, names: unknown): { ids: unknown } | { unknown: string } {
-  if (!Array.isArray(names)) return { ids: names };
-  const bots = api.bots();
-  const ids: string[] = [];
-  for (const name of names) {
-    const wanted = typeof name === 'string' ? name.trim().replace(/^@/, '').toLowerCase() : '';
-    const bot = bots.find((each) => each.id === name || each.name.toLowerCase() === wanted || each.username?.toLowerCase() === wanted);
-    if (!bot) return { unknown: String(name) };
-    ids.push(bot.id);
-  }
-  return { ids };
-}
-
-/** The bot a session sends a file to: the one named, or the only one. */
-function chosenBot(api: OpenSpaceApi, name: unknown): { id: string } | { error: string } {
-  const known = api.bots().map((bot) => bot.name);
-  if (!asString(name)) return known.length === 1 ? { id: api.bots()[0].id } : { error: known.length ? st.triggers.mcp.whichBot(known) : st.triggers.mcp.noBot };
-  const found = botIds(api, [name]);
-  return 'unknown' in found ? { error: st.triggers.mcp.unknownBot(found.unknown, known) } : { id: (found.ids as string[])[0] };
-}
+const shown = ({ token: _token, ...trigger }: Trigger, runs: TriggerRun[]) => ({ ...trigger, lastRuns: runs.filter((run) => run.triggerId === trigger.id).slice(0, 3) });
 
 const givenTo = (tool: Tool, caller: Caller) => !tool.for || tool.for.includes(audienceOf(caller));
 
@@ -369,13 +326,7 @@ export async function callTool(api: OpenSpaceApi, caller: Caller, name: string, 
       if (!browser) return failure(st.triggers.mcp.unknownBrowser);
       return text(api.switchBrowser(caller.session, browser) === 'same' ? st.triggers.mcp.sameBrowser : st.triggers.mcp.switchingBrowser);
     }
-    case 'send_file': {
-      const bot = 'messenger' in caller ? { id: caller.messenger } : chosenBot(api, args.bot);
-      if ('error' in bot) return failure(bot.error);
-      await api.sendFile(bot.id, asString(args.path), asString(args.caption).slice(0, 1000));
-      return text('sent');
-    }
-    case 'list_triggers': return text(api.triggers().map((trigger) => shown(api, trigger, api.lastRuns())));
+    case 'list_triggers': return text(api.triggers().map((trigger) => shown(trigger, api.lastRuns())));
     case 'create_trigger': case 'update_trigger': {
       const id = name === 'update_trigger' ? asString(args.id) : undefined;
       const { id: _id, ...given } = args;
@@ -386,13 +337,8 @@ export async function callTool(api: OpenSpaceApi, caller: Caller, name: string, 
       if (!('external' in caller) && fields.browser !== undefined) return failure(st.triggers.mcp.browserFromPage);
       // and the user's own CLAUDE.md files stay loaded: a run would otherwise drop the rules they set for every session
       if (!('external' in caller) && dropsUserRules(fields.restrict)) return failure(st.triggers.mcp.claudeMdFromPage);
-      if (fields.messengers !== undefined) {
-        const bots = botIds(api, fields.messengers);
-        if ('unknown' in bots) return failure(st.triggers.mcp.unknownBot(bots.unknown, api.bots().map((bot) => bot.name)));
-        fields.messengers = bots.ids;
-      }
       const saved = await api.saveTrigger(id, name === 'create_trigger' ? { ...fields, cwd: folder() } : fields);
-      return 'error' in saved ? failure(st.triggers.errors[saved.error]) : text(shown(api, saved.trigger, []));
+      return 'error' in saved ? failure(st.triggers.errors[saved.error]) : text(shown(saved.trigger, []));
     }
     case 'delete_trigger': return (await api.deleteTrigger(asString(args.id))) ? text('deleted') : failure(st.triggers.errors.unknown);
     case 'run_trigger': {

@@ -1,6 +1,5 @@
 // Runtime validation of what a WebSocket client sends. Nothing from the network is trusted: unknown or
 // malformed messages are dropped (null), strings are bounded.
-import { MESSENGER_ID, parseMessengerInput } from '../shared/messengers.ts';
 import { RUN_ID } from '../shared/automata.ts';
 import { MAX_HOOK_BODY, parseTriggerInput, TRIGGER_ID } from '../shared/triggers.ts';
 import { ACCOUNTS_BROWSERS, BRANCH_ACTIONS, EFFORTS, isPermissionMode, MAX_SESSION_FILE, MAX_TEXT, type BranchAction, type CleanedBranch, type ClientMessage, type Effort, type FileAction, type ImageUpload, type InspectView, type McpAction, type PermissionDecision, type SessionOptions } from '../shared/protocol.ts';
@@ -419,13 +418,6 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       const entries = Array.isArray(raw.entries) && raw.entries.length <= MAX_SECRETS ? raw.entries.map(parseSecret) : null;
       return entries?.length && entries.every((entry) => entry) ? { t: raw.t, id: raw.id, entries: entries as SecretEntry[] } : null;
     }
-    case 'saveMessenger': {
-      const id = raw.id === undefined ? undefined : typeof raw.id === 'string' && MESSENGER_ID.test(raw.id) ? raw.id : null;
-      const parsed = id === null ? null : parseMessengerInput(raw.messenger, id === undefined);
-      return parsed && 'input' in parsed ? { t: raw.t, ...(id ? { id } : {}), messenger: parsed.input } : null;
-    }
-    case 'testMessenger': case 'relinkMessenger':
-    case 'deleteMessenger': return typeof raw.id === 'string' && MESSENGER_ID.test(raw.id) ? { t: raw.t, id: raw.id } : null;
     case 'saveKey': {
       if (typeof raw.name !== 'string' || !isSecretName(raw.name) || !isKeyValue(raw.value) || !isJson(raw.scope)) return null;
       if (raw.scope.kind === 'all') return { t: raw.t, name: raw.name, value: raw.value, scope: { kind: 'all' } };

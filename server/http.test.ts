@@ -112,7 +112,6 @@ before(async () => {
     },
     mcp: {
       key: (sessionId) => `key-of-${sessionId}`, known: (sessionId) => sessionId === 's1', external: () => externalKey,
-      messenger: (botId) => (botId === 'bot00001' ? 'bot-key' : null),
       handle: async (caller, body) => ({ status: 200, json: { caller, body } }),
     },
     mods: { kitDir, port: modsPort, key: (id) => `key-of-${id}`, file: (id, relative) => (id === 'ventes' ? resolveInside(modDir, relative || 'index.html') : null) },
@@ -492,8 +491,6 @@ describe('the triggers\' webhooks and the open-space MCP server', () => {
     assert.equal((await rawPost(`/mcp/external/${'j'.repeat(43)}`, '{}')).status, 404);
     externalKey = null;
     assert.equal((await rawPost(`/mcp/external/${'k'.repeat(43)}`, '{}')).status, 404, 'revoked');
-    assert.deepEqual(JSON.parse((await rawPost('/mcp/messenger/bot00001/bot-key', '{}')).body).caller, { messenger: 'bot00001' });
-    assert.equal((await rawPost('/mcp/messenger/bot00001/wrong', '{}')).status, 404);
-    assert.equal((await rawPost('/mcp/messenger/bot00002/bot-key', '{}')).status, 404, 'an unknown bot');
+    assert.equal((await rawPost('/mcp/chat/bot00001/bot-key', '{}')).status, 404, 'a three-part address is no caller');
   });
 });

@@ -5,7 +5,6 @@ import type { Dashboard } from './dashboards.ts';
 import type { AgentRole, AutomataState } from './automata.ts';
 import type { TriggerInput, TriggerRestrict, TriggersState, TriggerTag } from './triggers.ts';
 import type { KeysCard, KeysState, SecretEntry, VaultScope } from './secrets.ts';
-import type { MessengerInput } from './messengers.ts';
 import type { BrowserAction, BrowserInput, BrowserState } from './browser.ts';
 import type { PathEntry } from './file-mentions.ts';
 import type { ClaudeDefaults, ClaudeSettings } from './claude-settings.ts';
@@ -809,12 +808,6 @@ export type ClientMessage =
   | { t: 'saveKey'; name: string; value: string; scope: VaultScope }
   | { t: 'replaceKey'; id: string; value: string }
   | { t: 'deleteKey'; id: string }
-  /** adds a chat bot (no `id`) or changes one (shared/messengers.ts) */
-  | { t: 'saveMessenger'; id?: string; messenger: MessengerInput }
-  | { t: 'deleteMessenger'; id: string }
-  /** sends a test message to a bot's chat, or forgets its chat so that a new code links another */
-  | { t: 'testMessenger'; id: string }
-  | { t: 'relinkMessenger'; id: string }
   /** forgets one of a trigger's keys */
   | { t: 'forgetTriggerKey'; id: string; name: string }
   /** starts a trigger's run now, whatever its kind and even turned off */

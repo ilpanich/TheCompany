@@ -3,7 +3,6 @@
 // stands in the server room as a robot. Shared by the server, the page and the open-space MCP server.
 import { CHROME_SERVER, PLAYWRIGHT_SERVER, SHARED_SERVER } from './browser.ts';
 import { isCron } from './cron.ts';
-import { parseMessengerIds, type Messenger } from './messengers.ts';
 import { ACCOUNTS_BROWSERS, isPermissionMode, type AccountsBrowser, type PermissionMode } from './protocol.ts';
 
 export const TRIGGER_KINDS = ['cron', 'webhook'] as const;
@@ -38,9 +37,6 @@ export interface TriggerInput {
    * given with --allowedTools. Set from the page or the external program, never by a session (it would widen its own rights).
    */
   allowedTools: string[];
-  /** the bots (shared/messengers.ts) told what its runs wait for, the files they send, and with `notifyDone` when they finish */
-  messengers: string[];
-  notifyDone: boolean;
   /** a run is stopped once it has spent this much, in dollars at list prices (0: no cap) */
   maxCost: number;
   /** a run is stopped after this many minutes (0: no cap) */
@@ -102,8 +98,6 @@ export interface TriggerTag { id: string; name: string; role?: string }
 export interface TriggersState {
   triggers: Trigger[];
   runs: TriggerRun[];
-  /** the bots of the chat apps (their tokens never leave the server) */
-  messengers: Messenger[];
   /** the names of each trigger's keys, by trigger id (their values never leave the server) */
   keys: Record<string, string[]>;
   /** the address webhooks are posted to, without the trigger's id and token: http://127.0.0.1:<port>/hooks */
@@ -127,7 +121,7 @@ export interface PhoneAccess {
   problem: PhoneProblem | null;
 }
 
-export const NO_TRIGGERS: TriggersState = { triggers: [], runs: [], messengers: [], keys: {}, hookBase: '', hooksPort: null, externalMcp: null, phone: { address: null, link: null, problem: null } };
+export const NO_TRIGGERS: TriggersState = { triggers: [], runs: [], keys: {}, hookBase: '', hooksPort: null, externalMcp: null, phone: { address: null, link: null, problem: null } };
 
 export const MAX_TRIGGERS = 50;
 export const MAX_TRIGGER_NAME = 60;
@@ -211,7 +205,7 @@ export function parseRestrict(raw: unknown, base: TriggerRestrict = NO_RESTRICT)
 }
 
 export const DEFAULT_TRIGGER: TriggerInput = {
-  name: '', cwd: '', prompt: '', kind: 'cron', cron: '0 8 * * 1-5', enabled: true, role: '', model: '', permissionMode: 'auto', remote: true, browser: '', allowedTools: [], messengers: [], notifyDone: true, maxCost: 0, maxMinutes: 0, restrict: NO_RESTRICT,
+  name: '', cwd: '', prompt: '', kind: 'cron', cron: '0 8 * * 1-5', enabled: true, role: '', model: '', permissionMode: 'auto', remote: true, browser: '', allowedTools: [], maxCost: 0, maxMinutes: 0, restrict: NO_RESTRICT,
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -234,8 +228,6 @@ export function parseTriggerInput(raw: unknown, base: TriggerInput = DEFAULT_TRI
   if (!isPermissionMode(permissionMode)) return { error: 'mode' };
   const allowedTools = raw.allowedTools === undefined ? base.allowedTools : parseAllowRules(raw.allowedTools);
   if (!allowedTools) return { error: 'rules' };
-  const messengers = raw.messengers === undefined ? base.messengers : parseMessengerIds(raw.messengers);
-  if (!messengers) return { error: 'invalid' };
   // a trigger saved before restrictions has none
   const restrict = raw.restrict === undefined ? base.restrict ?? NO_RESTRICT : parseRestrict(raw.restrict, base.restrict ?? NO_RESTRICT);
   if (typeof restrict === 'string') return { error: restrict };
@@ -252,8 +244,6 @@ export function parseTriggerInput(raw: unknown, base: TriggerInput = DEFAULT_TRI
     remote: flag('remote', base.remote),
     browser: ACCOUNTS_BROWSERS.find((known) => known === raw.browser) ?? (raw.browser === '' ? '' : base.browser ?? ''),
     allowedTools,
-    messengers,
-    notifyDone: flag('notifyDone', base.notifyDone),
     maxCost: cap('maxCost', base.maxCost, MAX_RUN_COST, 0.01),
     maxMinutes: cap('maxMinutes', base.maxMinutes, MAX_RUN_MINUTES, 1),
     restrict,

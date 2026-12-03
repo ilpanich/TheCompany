@@ -60,8 +60,6 @@ export interface WebServerOptions {
     known: (sessionId: string) => boolean;
     /** the external program's key, null while that access is off */
     external: () => string | null;
-    /** a messenger's agent's key, null for an unknown bot */
-    messenger: (botId: string) => string | null;
     handle: (caller: Caller, body: string) => Promise<{ status: number; json: unknown }>;
   };
   browser?: {
@@ -129,15 +127,10 @@ const ESCAPE_RELAY = "<script>addEventListener('keydown',function(e){if(e.key===
 
 type McpOptions = NonNullable<WebServerOptions['mcp']>;
 
-/** Who an MCP address is for, when its key matches: /<session>/<key>, /external/<key> or /messenger/<bot>/<key>. */
+/** Who an MCP address is for, when its key matches: /<session>/<key> or /external/<key>. */
 function mcpCaller(mcp: McpOptions, parts: readonly string[]): Caller | null {
-  const [who = '', first = '', second, ...rest] = parts;
+  const [who = '', first = '', ...rest] = parts;
   if (rest.length) return null;
-  if (who === 'messenger') {
-    const key = second === undefined ? null : mcp.messenger(first);
-    return key && secretsMatch(key, second ?? '') ? { messenger: first } : null;
-  }
-  if (second !== undefined) return null;
   if (who === 'external') {
     const key = mcp.external();
     return key && secretsMatch(key, first) ? { external: true } : null;
@@ -336,9 +329,8 @@ export function createWebServer(options: WebServerOptions) {
   }
 
   /**
-   * POST /mcp/<session>/<key>, /mcp/external/<key> or /mcp/messenger/<bot>/<key>: the open-space MCP server
-   * (server/mcp.ts). No cookie: the key, in the session's --mcp-config, given to the user's program or to a messenger's
-   * agent, lets it in; never a page's request (no Origin).
+   * POST /mcp/<session>/<key> or /mcp/external/<key>: the open-space MCP server (server/mcp.ts). No cookie: the key,
+   * in the session's --mcp-config or given to the user's program, lets it in; never a page's request (no Origin).
    */
   async function serveMcp(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
     const parts = url.pathname.slice('/mcp/'.length).split('/');

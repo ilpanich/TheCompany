@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -134,6 +134,23 @@ describe('the triggers', () => {
     const changed = await triggers.save(saved.trigger.id, input({ name: 'Morning' }));
     assert.ok('trigger' in changed && changed.trigger.token === saved.trigger.token, 'its token stays');
     assert.deepEqual(await triggers.save('nope0000', input()), { error: 'unknown' });
+  });
+
+  it('still loads a trigger saved with the chat bots it once told, and drops that field', async () => {
+    const { triggers } = setup();
+    const saved = await triggers.save(undefined, input());
+    assert.ok('trigger' in saved);
+    const file = (triggers as unknown as { options: { file: string } }).options.file;
+    const stored = JSON.parse(readFileSync(file, 'utf8'));
+    stored.triggers[0] = { ...stored.triggers[0], messengers: ['bot00001'], notifyDone: true };
+    writeFileSync(file, JSON.stringify(stored));
+    const reloaded = new Triggers({ ...(triggers as unknown as { options: ConstructorParameters<typeof Triggers>[0] }).options, file });
+    await reloaded.load();
+    assert.equal(reloaded.list().length, 1, 'the old trigger loads');
+    assert.equal(reloaded.list()[0].name, 'Recap');
+    assert.ok(!('messengers' in reloaded.list()[0]), 'the field is not read');
+    await reloaded.save(saved.trigger.id, input());
+    assert.ok(!('messengers' in JSON.parse(readFileSync(file, 'utf8')).triggers[0]), 'nor written back');
   });
 
   it('fires a cron trigger once in a matching minute, never when turned off', async () => {

@@ -35,28 +35,54 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Requirements**: FORK-01, FORK-02, FORK-03, FORK-04, FORK-05, FORK-06, FORK-07, FORK-08, SHELL-01, SHELL-03, SHELL-04, SHELL-06
 **Success Criteria** (what must be TRUE):
   1. The boss launches the app and the inherited office opens in a Tauri 2 window on the RTX 5070 workstation, under both X11 and Wayland, talking to the existing local Node server; one fixed app identifier and product name drive the data directory and the Wayland app id.
-  2. A written go/no-go, with pass criteria fixed before measuring, shows the room at about 15 fps with 20 sessions on X11 and on Wayland; any NVIDIA env mitigations it needs are recorded and applied only when their conditions match. A no-go stops the roadmap for a WebKit-vs-Chromium decision before Phase 2.
+  2. A written go/no-go, with pass criteria fixed before measuring, shows the room at about 15 fps with 20 sessions on Wayland and records the measured X11 result, where an X11 failure is a known limitation rather than a no-go; any NVIDIA env mitigations it needs are recorded and applied only when their conditions match. A Wayland no-go stops the roadmap for a WebKit-vs-Chromium decision before Phase 2.
   3. Every screen, doc and project instruction is in English (French tables removed, i18n layer kept); Telegram/messengers, Tailscale, music, mods, What's New, Mac auto-update, the Claude Desktop link and detached out windows are gone; and `npm run check`, `lint`, `test` and `build` still pass from the recorded e8078aa baseline.
   4. The repo holds an asset and licence inventory with no unknowns, captured room and session flows for parity comparison, an English `docs/cli-contract.md`, and golden fixtures produced by the Node normalizer from `server/fixtures/*.jsonl`.
   5. Adversarial markdown, diff and HTML rendering tests pass, and the webview's capability file has no wildcard and no fs, shell, http or sql plugin.
-**Plans**: 15 plans
+**Plans**: 41 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Walking skeleton: Tauri window over a spawned Node child, identity constants, zero-IPC capability
+- [ ] 01-01-PLAN.md — Walking skeleton: Tauri window over a spawned Node child, zero-IPC capability
 - [ ] 01-02-PLAN.md — Baseline (e8078aa), English CLI contract, graphics gate criteria before measuring
-- [ ] 01-03-PLAN.md — Golden fixtures from the Node normalizer (English), regeneration and drift test
-- [ ] 01-04-PLAN.md — Package legitimacy check, fake claude CLI, parity flow captures on upstream
-- [ ] 01-05-PLAN.md — Shell hardening: single instance, stable ports, splash states, navigation guard
-- [ ] 01-06-PLAN.md — Remove Telegram/messengers, Tailscale, music, What's New, Mac auto-update
-- [ ] 01-07-PLAN.md — Conditional NVIDIA mitigations and machine evidence
-- [ ] 01-08-PLAN.md — Remove mods and dashboards (including the mods port)
-- [ ] 01-09-PLAN.md — Remove Claude Desktop link and out windows; Electron to Tauri dev/build; Linux-only CI
-- [ ] 01-10-PLAN.md — Adversarial markdown, diff and HTML rendering tests and hardening
-- [ ] 01-11-PLAN.md — English pass for code and UI, product name, English-only guard
-- [ ] 01-12-PLAN.md — English pass for CLAUDE.md, README, CHANGELOG, ARCHITECTURE and guides
-- [ ] 01-13-PLAN.md — Frame probe and gate load scripts
-- [ ] 01-14-PLAN.md — README images from the cleaned build; asset and licence inventory
-- [ ] 01-15-PLAN.md — Gate runs on Wayland and X11, proven mitigations, go/no-go
+- [ ] 01-03-PLAN.md — Golden fixtures from the Node normalizer, regeneration and drift test
+- [ ] 01-04-PLAN.md — App identity constants, data dir default, shell ready-line tests
+- [ ] 01-05-PLAN.md — Zero-IPC capability baseline enforced by a test
+- [ ] 01-06-PLAN.md — Package legitimacy check, fake claude CLI, parity flow captures on upstream
+- [ ] 01-07-PLAN.md — Shell lifecycle: single instance, data-dir lock, stable ports, navigation guard
+- [ ] 01-08-PLAN.md — Adversarial markdown tests and guard
+- [ ] 01-09-PLAN.md — Remove the messenger UI and the Claude Desktop link
+- [ ] 01-10-PLAN.md — Splash states driven by the shell
+- [ ] 01-11-PLAN.md — Remove Telegram and messengers on the server
+- [ ] 01-12-PLAN.md — Conditional NVIDIA mitigations and machine evidence
+- [ ] 01-13-PLAN.md — Remove Tailscale phone access
+- [ ] 01-14-PLAN.md — Remove music
+- [ ] 01-15-PLAN.md — Remove What's New and Mac auto-update
+- [ ] 01-16-PLAN.md — Remove detached out windows
+- [ ] 01-17-PLAN.md — Remove the mods and dashboards UI
+- [ ] 01-18-PLAN.md — Remove the room mods badge, client mods store and mod docking
+- [ ] 01-19-PLAN.md — Remove mod and dashboard MCP tools and settings
+- [ ] 01-20-PLAN.md — Remove the room mods object
+- [ ] 01-21-PLAN.md — Remove the mods server and core
+- [ ] 01-22-PLAN.md — Remove the mod key kind, mod kit and mods port
+- [ ] 01-23-PLAN.md — Adversarial diff and served-HTML tests
+- [ ] 01-24-PLAN.md — Remove Electron; Linux-only CI
+- [ ] 01-25-PLAN.md — Tauri dev and build loop, Linux icons
+- [ ] 01-26-PLAN.md — Language-neutral server tests
+- [ ] 01-27-PLAN.md — English dictionaries group A, language-neutral client tests
+- [ ] 01-28-PLAN.md — English dictionaries group B and server dictionary
+- [ ] 01-29-PLAN.md — English and product name outside the dictionaries
+- [ ] 01-30-PLAN.md — Sweep dead styles, tokens, icons, art and stale comments
+- [ ] 01-31-PLAN.md — English ARCHITECTURE.md with Tauri shell and Known limits
+- [ ] 01-32-PLAN.md — English flip: en reference, fr deleted, language pickers removed
+- [ ] 01-33-PLAN.md — Frame probe, server half
+- [ ] 01-34-PLAN.md — Sweep removed-feature dictionary keys and Mac wording
+- [ ] 01-35-PLAN.md — Frame probe, page half, and gate scripts
+- [ ] 01-36-PLAN.md — English-only guard and golden regeneration
+- [ ] 01-37-PLAN.md — README images from the cleaned build
+- [ ] 01-38-PLAN.md — English CLAUDE.md, README, CHANGELOG and guides
+- [ ] 01-39-PLAN.md — Asset and licence inventory
+- [ ] 01-40-PLAN.md — Wayland gate cells and mitigation bisect
+- [ ] 01-41-PLAN.md — X11 gate cells, proven mitigations, go/no-go
 **UI hint**: yes
 **Research flag**: NEEDS SPIKE. WebKitGTK on NVIDIA/Wayland (driver 620.70, RTX 5070): write the pass criteria before the spike, install `libwebkit2gtk-4.1-dev` first (missing on the dev box), and decide WebKit vs a Chromium contingency at phase end.
 

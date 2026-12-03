@@ -27,3 +27,16 @@ Open Space pilote plusieurs sessions Claude Code depuis un bureau en pixel art, 
 - Tester l'app sans toucher à l'Open Space en cours : `PORT=4949`, `OFFICE_DIR` et `--user-data-dir` dans un dossier temporaire.
 - Sortir une version : passer `version` dans `package.json`, une section dans `CHANGELOG.md`, et pour une version mineure (x.y.0) ses nouveautés dans la fenêtre « Quoi de neuf », qui ne montre que la dernière mineure (elles remplacent celles d'avant) : la version dans `RELEASES` (`src/state/whats-new.ts`), ses textes dans `showcase.whatsNew.releases` (`src/i18n/fr` et `en`), son dessin et ses icônes dans `LOOKS` (`src/command/WhatsNewDialog.tsx`), 4 à 6 points tirés du CHANGELOG, concrets ; un patch garde ceux de sa mineure ; `npm test` échoue tant qu'elles manquent. Puis commit « Open Space x.y.z » et push. Puis `GH_TOKEN=$(gh auth token)` et `APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` (clé API App Store Connect) avec `npm run app:publish` : signe, notarise et crée la release GitHub en brouillon. Enfin `gh release edit vx.y.z --draft=false --latest`. Les apps installées se mettent à jour seules à partir de la release publiée (`latest-mac.yml` + zip).
 - Sans certificat Developer ID : `npm run app` fait un dmg signé ad hoc (clic droit, Ouvrir la première fois, pas de mise à jour auto).
+
+## SAGE — Persistent Memory
+
+You have persistent institutional memory via SAGE MCP.
+
+### Boot Sequence (IMPORTANT)
+1. Call `sage_inception` as your first action in every new conversation, before responding to the user
+2. This loads the context stored in previous sessions, so it must run first
+3. Follow the instructions returned by inception (they adapt to the user's settings)
+
+### If SAGE MCP is not connected
+Start the node: `sage-gui serve`
+MCP config is in `.mcp.json` at project root. Restart your session after starting.

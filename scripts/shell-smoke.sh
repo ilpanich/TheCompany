@@ -8,6 +8,9 @@
 #   lock             a second shell on a data directory in use exits with code 2 and starts no Node child
 #   port-reuse       after a quit and relaunch on the same data directory the bridge listens on the same port
 #   server-failed    a Node that dies before its ready line is retried once, then the window shows the splash
+#   navigation-guard a page on the bridge origin that tries to leave it (location change, new window) stays where it is and
+#                    the attempt is logged as blocked; clicks on a new-window link hand https and mailto URLs to xdg-open
+#                    (a stand-in that records its arguments) and drop an ftp URL
 #   single-instance  a second launch of the default instance (no THECOMPANY_DIR) exits 0 and leaves the first running
 #   wayland-app-id   (only when WAYLAND_DISPLAY is set) the window's Wayland app id is io.github.ilpanich.thecompany;
 #                    prints `SKIP wayland-app-id` otherwise. Plan 01-41 is the binding measurement.
@@ -40,7 +43,7 @@ TRACKED_NODES=()
 # The process is alive and not a zombie (an orphan can wait for its reaper a moment).
 alive() {
   [ -r "/proc/$1/stat" ] || return 1
-  [ "$(sed 's/.*) //' "/proc/$1/stat" | cut -c1)" != "Z" ]
+  [ "$(sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -c1)" != "Z" ]
 }
 
 reap() {
@@ -64,7 +67,7 @@ cleanup() {
 trap cleanup EXIT
 
 # exec keeps the recorded pid the shell's own, under xvfb-run or not.
-LAUNCH='echo $$ > "$1/shell.pid"; exec "$2"'
+LAUNCH='echo $$ > "$1/shell.pid"; echo "$DISPLAY" > "$1/shell.display"; echo "${XAUTHORITY:-}" > "$1/shell.xauth"; exec "$2"'
 
 # start_shell DIR [VAR=value ...]: launches the shell in the background with THECOMPANY_DIR=DIR/data and the extra
 # variables, on a virtual display unless SMOKE_DISPLAY=native. Sets SHELL_PID (the shell's own pid) and LAUNCHER_PID.
@@ -136,6 +139,9 @@ case_tracer() {
       if tr '\0' '\n' < "/proc/$pid/$file" | grep -qF "$secret"; then fail "the pairing secret appears in /proc/$pid/$file"; fi
     done
   done
+  # WebKit keeps its storage in the data directory, not under the user's own XDG folders
+  [ -d "$data/webview" ] || fail "no webview directory under the data directory"
+  find "$data/webview" -mindepth 1 | grep -q . || fail "the webview directory under the data directory is empty"
   # 3. SIGTERM to the shell: the stdin pipe closes and the child's watchdog stops the server
   kill -TERM "$SHELL_PID"
   wait_gone "$node" 15 || fail "the node child $node survived SIGTERM of the shell for 15 s"
@@ -231,6 +237,110 @@ EOF
   echo "PASS server-failed"
 }
 
+case_navigation_guard() {
+  CASE=navigation-guard
+  local dir="$WORK/guard"
+  # A stand-in for the server: answers --version, then serves one page on PORT that (1) tries to leave the bridge origin by a
+  # location change, which is safe to attempt because the shell must refuse it, and (2) is one big link that opens a new window
+  # and takes a different target on each click: an https URL, an ftp URL and a mailto URL. It writes the secret file the shell
+  # reads, and stops when its stdin closes. A stand-in xdg-open records what the shell would have handed to the system.
+  cat > "$WORK/guard-server.py" <<'PY'
+import http.server, os, sys, threading
+port = int(os.environ["PORT"])
+office = os.environ["OFFICE_DIR"]
+os.makedirs(office, exist_ok=True)
+with open(os.path.join(office, "secret"), "w") as f:
+    f.write("guard-smoke-secret\n")
+PAGE = b"""<!doctype html><title>guard</title>
+<a id="l" target="_blank" href="https://example.com/smoke-link" style="position:fixed;inset:0;display:block">link</a>
+<script>
+var urls = ["https://example.com/smoke-link", "ftp://example.com/smoke-ftp", "mailto:boss@example.com"], i = 0;
+document.getElementById("l").addEventListener("click", function () {
+  setTimeout(function () { i = (i + 1) % urls.length; document.getElementById("l").href = urls[i]; }, 50);
+});
+setTimeout(function () { location.href = "http://127.0.0.1:54321/blocked"; }, 900);
+</script>"""
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(PAGE)))
+        self.end_headers()
+        self.wfile.write(PAGE)
+    def log_message(self, *args):
+        pass
+server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+def watch_stdin():
+    sys.stdin.read()
+    os._exit(0)
+threading.Thread(target=watch_stdin, daemon=True).start()
+print('{"ready":true,"port":%d}' % port, flush=True)
+server.serve_forever()
+PY
+  cat > "$WORK/guard-node" <<GUARD
+#!/bin/sh
+if [ "\$1" = "--version" ]; then echo v22.18.0; exit 0; fi
+exec python3 "$WORK/guard-server.py"
+GUARD
+  chmod +x "$WORK/guard-node"
+  mkdir -p "$WORK/guard-bin"
+  cat > "$WORK/guard-bin/xdg-open" <<XDG
+#!/bin/sh
+printf '%s\n' "\$@" >> "$WORK/xdg-open-calls"
+XDG
+  chmod +x "$WORK/guard-bin/xdg-open"
+  : > "$WORK/xdg-open-calls"
+  start_shell "$dir" THECOMPANY_NODE="$WORK/guard-node" PATH="$WORK/guard-bin:$PATH"
+  wait_for "$dir" 'page-loaded http://127\.0\.0\.1:[0-9]+/pair$' 60
+  local node log="$dir/data/shell.log"
+  node=$(node_pid_of "$dir")
+  wait_for "$dir" 'navigation-blocked http://127\.0\.0\.1:54321/blocked$' 20
+  if grep -q 'page-loaded http://127.0.0.1:54321/' "$log"; then fail "the window left the bridge origin; log: $(cat "$log")"; fi
+  grep -q 'navigation blocked: http://127.0.0.1:54321/blocked' "$dir/shell.out" || fail "the blocked navigation is not on the shell's stderr"
+  if [ "${SMOKE_DISPLAY:-xvfb}" = "native" ]; then
+    echo "SKIP navigation-guard links (clicks are sent only to the virtual display)"
+  else
+    # real clicks on the virtual display (XTEST), one per link target
+    local display xauth
+    display=$(cat "$dir/shell.display" 2>/dev/null || true)
+    xauth=$(cat "$dir/shell.xauth" 2>/dev/null || true)
+    [ -n "$display" ] || fail "the virtual display name was not recorded"
+    for _ in 1 2 3; do
+      DISPLAY="$display" XAUTHORITY="$xauth" python3 -I - <<'PY' || fail "could not send a click to the virtual display"
+import ctypes, time
+x11 = ctypes.CDLL("libX11.so.6")
+xtst = ctypes.CDLL("libXtst.so.6")
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+x11.XFlush.argtypes = [ctypes.c_void_p]
+x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+xtst.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
+xtst.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+display = x11.XOpenDisplay(None)
+if not display:
+    raise SystemExit("no display")
+xtst.XTestFakeMotionEvent(display, -1, 200, 200, 0)
+x11.XFlush(display)
+time.sleep(0.3)
+xtst.XTestFakeButtonEvent(display, 1, 1, 0)
+xtst.XTestFakeButtonEvent(display, 1, 0, 0)
+x11.XFlush(display)
+x11.XCloseDisplay(display)
+PY
+      sleep 1.5
+    done
+    wait_for "$dir" 'new-window-external https://example\.com/smoke-link$' 20
+    wait_for "$dir" 'new-window-external mailto:boss@example\.com$' 20
+    wait_for "$dir" 'new-window-denied ftp://example\.com/smoke-ftp$' 20
+    # the stand-in opener got exactly the two safe URLs, each as one argument, and nothing else
+    for _ in $(seq 1 20); do [ "$(wc -l < "$WORK/xdg-open-calls")" -ge 2 ] && break; sleep 0.25; done
+    [ "$(cat "$WORK/xdg-open-calls")" = "$(printf 'https://example.com/smoke-link\nmailto:boss@example.com')" ] || fail "xdg-open was called with: $(cat "$WORK/xdg-open-calls")"
+  fi
+  kill -TERM "$SHELL_PID"
+  wait_gone "$node" 15 || fail "the stand-in server $node survived SIGTERM of the shell for 15 s"
+  echo "PASS navigation-guard"
+}
+
 case_single_instance() {
   CASE=single-instance
   if ! command -v dbus-daemon >/dev/null 2>&1; then echo "SKIP single-instance (no dbus-daemon)"; return 0; fi
@@ -308,7 +418,7 @@ case_wayland_app_id() {
   echo "PASS wayland-app-id"
 }
 
-for name in tracer kill-9 lock port-reuse server-failed single-instance wayland-app-id; do
+for name in tracer kill-9 lock port-reuse server-failed navigation-guard single-instance wayland-app-id; do
   want_case "$name" || continue
   case "$name" in
     tracer) case_tracer ;;
@@ -316,6 +426,7 @@ for name in tracer kill-9 lock port-reuse server-failed single-instance wayland-
     lock) case_lock ;;
     port-reuse) case_port_reuse ;;
     server-failed) case_server_failed ;;
+    navigation-guard) case_navigation_guard ;;
     single-instance) case_single_instance ;;
     wayland-app-id) case_wayland_app_id ;;
   esac

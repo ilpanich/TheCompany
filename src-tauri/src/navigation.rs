@@ -4,6 +4,10 @@
 //! tries to move the privileged window somewhere else. Both decisions here are pure functions over a URL string, so the
 //! lookalike cases are unit tests and not a hope.
 
+use std::process::{Command, Stdio};
+
+use tauri::Url;
+
 /// What to do with a link that asks for a new window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExternalAction {
@@ -15,22 +19,71 @@ pub enum ExternalAction {
 
 /// The origins the window may navigate to: the local splash, and the bridge when there is a ready one.
 pub fn origins_for(bridge_port: Option<u16>) -> Vec<String> {
-    let _ = bridge_port;
-    Vec::new()
+    let mut origins = vec!["tauri://localhost".to_string()];
+    if let Some(port) = bridge_port {
+        origins.push(format!("http://127.0.0.1:{port}"));
+    }
+    origins
+}
+
+/// True when `url` has exactly the scheme, host and port of `origin`, and carries no userinfo.
+fn same_origin(url: &Url, origin: &Url) -> bool {
+    let (Some(host), Some(origin_host)) = (url.host_str(), origin.host_str()) else {
+        return false;
+    };
+    url.scheme() == origin.scheme()
+        && host.eq_ignore_ascii_case(origin_host)
+        && url.port_or_known_default() == origin.port_or_known_default()
+        && url.username().is_empty()
+        && url.password().is_none()
 }
 
 /// True when `url` has exactly the scheme, host and port of one of `origins`. No prefix or substring match: a different
 /// port, `localhost` for `127.0.0.1`, a userinfo trick (`http://127.0.0.1:1@evil`), `file:`, `javascript:` and `data:` are
-/// all refused.
+/// all refused, and so is anything that does not parse.
 pub fn allowed(url: &str, origins: &[String]) -> bool {
-    let _ = (url, origins);
-    false
+    let Ok(url) = Url::parse(url) else {
+        return false;
+    };
+    origins
+        .iter()
+        .filter_map(|origin| Url::parse(origin).ok())
+        .any(|origin| same_origin(&url, &origin))
 }
 
 /// Whether a link that wants a new window is opened outside the app: only `http`, `https` and `mailto`.
 pub fn external_action(url: &str) -> ExternalAction {
-    let _ = url;
-    ExternalAction::Ignore
+    let Ok(parsed) = Url::parse(url) else {
+        return ExternalAction::Ignore;
+    };
+    match parsed.scheme() {
+        "http" | "https" if parsed.host_str().is_some() => ExternalAction::Open,
+        "mailto" => ExternalAction::Open,
+        _ => ExternalAction::Ignore,
+    }
+}
+
+/// Hands `url` to the system's default handler through `xdg-open`, when `external_action` says it may be opened. The URL
+/// is one argument of the child, never a shell string. True when the handler was started. The child is reaped on a thread.
+pub fn open_external(url: &str) -> bool {
+    if external_action(url) != ExternalAction::Open {
+        return false;
+    }
+    match Command::new("xdg-open")
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(mut child) => {
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+            true
+        }
+        Err(_) => false,
+    }
 }
 
 #[cfg(test)]

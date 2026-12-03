@@ -13,10 +13,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use tauri::webview::PageLoadEvent;
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
+use navigation::{allowed, open_external, origins_for};
 use node::{
     BridgeConfig, BridgeEvent, LockError, SharedBridge, acquire_lock, node_command, run_bridge,
     splash_url, stop_bridge,
@@ -264,9 +265,25 @@ fn show_splash(window: &WebviewWindow, log: &ShellLog, state: &str, detail: &str
     }
 }
 
+/// The origins the main window may navigate to, shared between the navigation guard and the code that learns the bridge port.
+type Origins = Arc<Mutex<Vec<String>>>;
+
+/// Replaces the allowed origins: the splash, plus the bridge on `bridge_port` when there is one.
+fn set_origins(origins: &Origins, bridge_port: Option<u16>) {
+    if let Ok(mut guard) = origins.lock() {
+        *guard = origins_for(bridge_port);
+    }
+}
+
 /// Acts on what the supervisor of the Node child reports: pairs the window once the server is ready, and moves it to the
-/// splash when the server cannot start or stops by itself.
-fn on_bridge_event(window: &WebviewWindow, data_dir: &Path, log: &ShellLog, event: BridgeEvent) {
+/// splash when the server cannot start or stops by itself. The bridge origin is allowed only while a ready server is behind it.
+fn on_bridge_event(
+    window: &WebviewWindow,
+    data_dir: &Path,
+    log: &ShellLog,
+    origins: &Origins,
+    event: BridgeEvent,
+) {
     match event {
         BridgeEvent::Ready { port, .. } => {
             // Only after the ready line, so a foreign listener on the port never receives the secret.
@@ -281,6 +298,7 @@ fn on_bridge_event(window: &WebviewWindow, data_dir: &Path, log: &ShellLog, even
                 log.line("pair-url-invalid");
                 return;
             };
+            set_origins(origins, Some(port));
             if let Err(error) = window.navigate(url) {
                 log.line(&format!("navigate-failed {error}"));
             }
@@ -290,10 +308,12 @@ fn on_bridge_event(window: &WebviewWindow, data_dir: &Path, log: &ShellLog, even
         }
         BridgeEvent::Failed(detail) => {
             eprintln!("{PRODUCT_NAME}: the server could not start: {detail}");
+            set_origins(origins, None);
             show_splash(window, log, "server-failed", &detail);
         }
         BridgeEvent::Exited(how) => {
             eprintln!("{PRODUCT_NAME}: the server stopped: {how}");
+            set_origins(origins, None);
             show_splash(window, log, "server-exited", &how);
         }
     }
@@ -344,6 +364,7 @@ pub fn run() {
 
     let setup_log = log.clone();
     let setup_shared = Arc::clone(&shared);
+    let origins: Origins = Arc::new(Mutex::new(origins_for(None)));
     let built = builder
         .setup(move |app| {
             // One shell per data directory, however the second one was started. The handle stays open (in the app state)
@@ -367,13 +388,47 @@ pub fn run() {
                     std::process::exit(1);
                 }
             }
+            // WebKit's own storage (localStorage, cookies, caches) lives in the data directory, so it stays with the data
+            // and parallel instances on other data directories stay apart.
+            let webview_dir = data_dir.join("webview");
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(&webview_dir)?;
             let page_log = setup_log.clone();
+            let guard_origins = Arc::clone(&origins);
+            let guard_log = setup_log.clone();
+            let window_log = setup_log.clone();
             let mut builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title(PRODUCT_NAME)
                     .inner_size(1440.0, 900.0)
                     .min_inner_size(380.0, 520.0)
                     .center()
+                    .data_directory(webview_dir)
+                    // The window may only show the splash and the bridge: agent output rendered in it can try to move it.
+                    .on_navigation(move |url| {
+                        let permitted = guard_origins
+                            .lock()
+                            .is_ok_and(|current| allowed(url.as_str(), &current));
+                        if !permitted {
+                            let shown = strip_query(url.as_str());
+                            eprintln!("{PRODUCT_NAME}: navigation blocked: {shown}");
+                            guard_log.line(&format!("navigation-blocked {shown}"));
+                        }
+                        permitted
+                    })
+                    // Never a second window: web and mail links go to the system's handler, everything else is dropped.
+                    .on_new_window(move |url, _features| {
+                        let shown = strip_query(url.as_str());
+                        if open_external(url.as_str()) {
+                            window_log.line(&format!("new-window-external {shown}"));
+                        } else {
+                            eprintln!("{PRODUCT_NAME}: new window blocked: {shown}");
+                            window_log.line(&format!("new-window-denied {shown}"));
+                        }
+                        NewWindowResponse::Deny
+                    })
                     .on_page_load(move |_webview, payload| {
                         if payload.event() == PageLoadEvent::Finished {
                             page_log.line(&format!(
@@ -391,6 +446,7 @@ pub fn run() {
                     &window,
                     &data_dir,
                     &setup_log,
+                    &origins,
                     BridgeEvent::Failed("cannot locate the server directory".into()),
                 );
                 return Ok(());
@@ -403,7 +459,7 @@ pub fn run() {
             let supervisor_log = setup_log.clone();
             std::thread::spawn(move || {
                 run_bridge(&config, &supervisor_log, &setup_shared, |event| {
-                    on_bridge_event(&window, &config.data_dir, &supervisor_log, event);
+                    on_bridge_event(&window, &config.data_dir, &supervisor_log, &origins, event);
                 });
             });
             Ok(())

@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Tauri Shell and Graphics Gate
 status: executing
-stopped_at: Completed 01-09-PLAN.md
-last_updated: "2026-12-03T21:47:08.234Z"
+stopped_at: Completed 01-10-PLAN.md
+last_updated: "2026-12-03T21:56:22.379Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 01 execution started
-state_head: 26d1657b48ef8ef692fbeb29d8b19255ec6b7445
+state_head: 1a712c1eb80adcb4e6a946efbe1cb69eab8cd2ae
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 42
-  completed_plans: 9
+  completed_plans: 10
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-03)
 ## Current Position
 
 Phase: 01 (Tauri Shell and Graphics Gate) — EXECUTING
-Plan: 10 of 42
+Plan: 11 of 42
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 01 execution started
 
@@ -65,6 +65,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P07 | 21 min | 2 tasks | 7 files |
 | Phase 01 P08 | 50 min | 2 tasks | 7 files |
 | Phase 01 P09 | 25 min | 2 tasks | 12 files |
+| Phase 01 P10 | 35min | 1 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -93,6 +94,8 @@ Recent decisions affecting current work:
 - [Phase 01]: Markdown guard does not skip fenced code and counts delimiters per blank-line block (marked ignores fences inside HTML blocks); added line, block, size and delimiter limits beyond the plan after measuring quadratic marked inputs
 - [Phase 01]: escapedFallback lives in markdown.ts beside the code renderer so markdown-guard stays pure with no import cycle
 - [Phase 01]: 01-09: Desktop link removal limited to Desktop-record reads (archived, source branch) and the borrowed flag; transcript-adoption path kept for a later sweep
+- [Phase 01]: 01-10: the shell sends a splash state code and a raw detail; the splash templates the wording (Found Node.js {detail}) from one STATES table
+- [Phase 01]: 01-10: an unusable data directory opens the data-dir splash in an incognito window with no lock and no server, instead of exiting
 
 ### Pending Todos
 
@@ -116,6 +119,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T21:47:08.199Z
-Stopped at: Completed 01-09-PLAN.md
+Last session: 2026-12-03T21:56:22.343Z
+Stopped at: Completed 01-10-PLAN.md
 Resume file: None

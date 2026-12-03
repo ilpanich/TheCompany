@@ -174,7 +174,7 @@ None - no external service configuration required.
 Splash and failure states are done for SHELL-01. Build output (`target/`, `node_modules/`, `dist/`) removed; 1.6 TB free. The human check (resize to 380 x 520 on a real window) remains for the graphics-gate plans.
 
 ## Self-Check: PASSED
-- Files: splash.css, splash.js, splash.html, tokens.css, sync script, splash.test.ts, node.rs, lib.rs present.
+- Files: index.html, splash.css, splash.js, tokens.css, sync script, splash.test.ts, node.rs, lib.rs present.
 - Commits 5588304, 00a7513, 1fa5b2d are ancestors of HEAD.
 - Acceptance: `cmp` exits 0; `grep -c innerHTML splash.js` is 0.
 - Verification: `node scripts/sync-splash-tokens.mjs`, `node --test src/design/splash.test.ts` (18 pass), `npm test` (0 fail), `npm run check`, `npm run lint`, `cargo fmt --check`, `cargo clippy --all-targets -D warnings`, `cargo test -p thecompany` (49 + 15), `bash scripts/shell-smoke.sh` all PASS; `cargo clean` done.

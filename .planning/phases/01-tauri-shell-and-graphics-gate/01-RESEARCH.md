@@ -585,18 +585,31 @@ Flow list (the six named flows plus the ones the fixtures make cheap):
 | A10 | The 3 skipped baseline tests are Windows-only (test names mention Windows) | Baseline | Cosmetic |
 | A11 | `ConnectionsPage.tsx` is messenger-only | Removal table | A MCP-connections feature could be deleted by mistake; read the file first |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Run the Tauri+probe spike before the cleanup (S0)?**
    - Known: D-16 orders deliverables baseline, goldens/captures, cleanup, Tauri, gate; research flag says install `libwebkit2gtk-4.1-dev` first; a Wayland no-go halts the roadmap (D-07).
    - Unclear: whether the user accepts an earlier, informational measurement.
    - Recommendation: yes, as a Wave-1 spike on the untouched UI; the binding gate result is still the one on the cleaned build.
+   - **RESOLVED (2026-12-03, user):** yes, early tracer in wave 1; binding gate on the cleaned build. Recorded as D-27 in 01-CONTEXT.md.
+
 2. **Golden line schema.** D-26 says "one normalized OfficeEvent per line". The normalizer also emits requests, results, quotas, files, artifacts, etc. through callbacks. Recommendation: keep the filename and one-JSON-per-line rule but add a `{"o": channel, "v": value}` envelope covering all channels; confirm with the user.
+   - **RESOLVED (2026-12-03, user):** keep `<name>.events.jsonl` per D-26 and add a sibling `<name>.stream.jsonl` for all other channels. Recorded as D-28.
+
 3. **Window-less "hello" probe flag.** The probe is enabled by a `hello` field from the server driven by an env var. Confirm this small protocol addition (optional field plus one new client message) is acceptable under "probe is off in normal runs".
+   - **RESOLVED (2026-12-03, user):** accepted; optional `hello` field and one client message, inert unless the env var is set. Recorded as D-30.
+
 4. **Icon and artwork provenance for FORK-02.** `desktop/build/icon.png`, `desktop/build/icon.ico`, `scripts/icon-head.png`, `public/favicon.svg` and `docs/images/*` have no recorded source or licence. Needs the boss's answer (own work, upstream MIT, or replace) before the inventory can claim "no unknowns". Code-drawn sprites and outfits are upstream MIT (`LICENSE`: VibesMoney, Fantomiald); fan-reference items must be listed for REL-05: `COSTUME_TOPS` etc. (`shared/look.ts:17-20`: `narutoJacket`, `zoroShirt`, `luffyVest`, `sanjiSuit`, `kakashiVest`, ... `strawHat`), pets `'rocky'` and `'clawd'` (`shared/pets.ts:8`), the astromech droid art (`src/room/droid-art.ts`).
+   - **RESOLVED (deferred to a blocking checkpoint):** the boss chooses `upstream-mit`, `ask-upstream` or `replace` at the plan 01-39 checkpoint:decision, before the inventory is written; the inventory cannot claim "no unknowns" until then.
+
 5. **How far does the "Open Space" to "TheCompany" rename go in Phase 1?** Recommendation: user-visible English strings and docs yes (via `PRODUCT_NAME`), internal identifiers (MCP key `open-space`, `os-secret`, `OPEN_SPACE_*`, cookie name) no. Also whether `server/names.ts` first names (French-accented, e.g. 'Theo', 'Lena') should be anglicized.
+   - **RESOLVED (recommendation adopted):** user-visible strings and docs renamed via `PRODUCT_NAME`; internal identifiers unchanged in Phase 1.
+
 6. **Does `npm start` (standalone Node) stay supported?** D-14/D-15 keep the Node server runnable (dev loop, parity oracle). Recommendation: yes; remove only Electron's entry points.
+   - **RESOLVED (recommendation adopted):** yes, the standalone Node server stays supported; only Electron entry points are removed.
+
 7. **X11 cell.** Real Plasma X11 session (logout) or XWayland proxy? Recommendation: real session for the binding result.
+   - **RESOLVED (recommendation adopted):** a real Plasma X11 session for the binding X11 result (recorded, not a no-go, per D-07).
 
 ## Environment Availability
 

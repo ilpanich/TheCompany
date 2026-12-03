@@ -25,8 +25,8 @@ interface Fake {
 const running: ChildProcessWithoutNullStreams[] = [];
 afterEach(() => { for (const child of running.splice(0)) child.kill('SIGKILL'); });
 
-function start(sessionId = 'sess-under-test'): Fake {
-  const child = spawn(process.execPath, [SCRIPT, '--session-id', sessionId], { stdio: ['pipe', 'pipe', 'pipe'] });
+function start(sessionId = 'sess-under-test', env: NodeJS.ProcessEnv = {}): Fake {
+  const child = spawn(process.execPath, [SCRIPT, '--session-id', sessionId], { stdio: ['pipe', 'pipe', 'pipe'], env: { PATH: process.env.PATH, ...env } });
   running.push(child);
   const lines: Line[] = [];
   const waiting: { predicate: (line: Line) => boolean; resolve: (line: Line) => void }[] = [];
@@ -72,7 +72,7 @@ describe('fake claude', () => {
   });
 
   it('takes the session id from --resume as well', async () => {
-    const child = spawn(process.execPath, [SCRIPT, '--resume', 'resumed-id'], { stdio: ['pipe', 'pipe', 'ignore'] });
+    const child = spawn(process.execPath, [SCRIPT, '--resume', 'resumed-id'], { stdio: ['pipe', 'pipe', 'pipe'] });
     running.push(child);
     const lines: Line[] = [];
     readline.createInterface({ input: child.stdout }).on('line', (raw) => lines.push(JSON.parse(raw) as Line));
@@ -136,8 +136,8 @@ describe('fake claude', () => {
     assert.equal(result.is_error, true);
   });
 
-  it('replays simple-turn for any other text', async () => {
-    const fake = start('plain');
+  it('replays simple-turn for any other text, at the pace FAKE_SPEED gives', async () => {
+    const fake = start('plain', { FAKE_SPEED: '100' });
     fake.send(userMessage('hello there'));
     const result = await fake.next(isResult);
     assert.equal(result.result, 'pong');

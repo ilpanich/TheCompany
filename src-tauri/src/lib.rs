@@ -36,36 +36,121 @@ pub fn resolve_data_dir(
     thecompany_dir: Option<&str>,
     home: &Path,
 ) -> Result<PathBuf, DataDirError> {
-    let _ = (thecompany_dir, home);
-    Ok(PathBuf::new())
+    match thecompany_dir {
+        None | Some("") => Ok(home.join(DATA_DIR_NAME)),
+        Some(raw) => {
+            let path = Path::new(raw);
+            if path.is_absolute() {
+                Ok(path.to_path_buf())
+            } else {
+                Err(DataDirError(format!(
+                    "THECOMPANY_DIR must be an absolute path, got \"{raw}\""
+                )))
+            }
+        }
+    }
 }
 
 /// True when `line` is the server's ready line (`{"ready":true,"port":N}`) for exactly `expected_port`.
+/// The shell navigates to `/pair` only on this line, so a foreign listener on the port never receives the secret.
 pub fn parse_ready_line(line: &str, expected_port: u16) -> bool {
-    let _ = (line, expected_port);
-    true
+    match serde_json::from_str::<serde_json::Value>(line) {
+        Ok(value) => {
+            value.get("ready") == Some(&serde_json::Value::Bool(true))
+                && value.get("port").and_then(serde_json::Value::as_u64)
+                    == Some(u64::from(expected_port))
+        }
+        Err(_) => false,
+    }
+}
+
+/// Copy of `css` with every comment replaced by spaces, byte for byte, so offsets still line up with `css`.
+fn blank_comments(css: &str) -> String {
+    let mut bytes = css.as_bytes().to_vec();
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        if bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            let end = css[i + 2..]
+                .find("*/")
+                .map_or(bytes.len(), |found| i + 2 + found + 2);
+            bytes[i..end].fill(b' ');
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    String::from_utf8(bytes).unwrap_or_else(|_| css.to_string())
+}
+
+/// Offset of the `}` that closes the `{` at `open`, or `None` when the block never closes.
+fn matching_brace(scan: &str, open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (offset, byte) in scan.bytes().enumerate().skip(open) {
+        match byte {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(offset);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The value of the custom property `name` in the first block whose selector is exactly `:root`, trimmed.
+/// A name outside that block, or in a block with any other selector (`:root[data-x]`), gives `None`.
 pub fn css_root_token<'a>(css: &'a str, name: &str) -> Option<&'a str> {
-    let _ = (css, name);
-    Some("")
+    let blanked = blank_comments(css);
+    let scan = blanked.as_str();
+    let mut selector_start = 0;
+    while let Some(found) = scan[selector_start..].find('{') {
+        let open = selector_start + found;
+        // An at-statement ending in `;` (`@import ...;`) can sit in front of the selector.
+        let selector = scan[selector_start..open]
+            .rsplit(';')
+            .next()
+            .unwrap_or("")
+            .trim();
+        let close = matching_brace(scan, open)?;
+        if selector == ":root" {
+            let mut start = open + 1;
+            while start < close {
+                let end = scan[start..close].find(';').map_or(close, |at| start + at);
+                if let Some(colon) = scan[start..end].find(':')
+                    && scan[start..start + colon].trim() == name
+                {
+                    return Some(css[start + colon + 1..end].trim());
+                }
+                start = end + 1;
+            }
+            return None;
+        }
+        selector_start = close + 1;
+    }
+    None
 }
 
 /// Parses `#rrggbb` (a hash and exactly six hex digits) into its channels.
 pub fn parse_hex_color(value: &str) -> Option<(u8, u8, u8)> {
-    let _ = value;
-    Some((0, 0, 0))
+    let digits = value.strip_prefix('#')?;
+    if digits.len() != 6 || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    let channel = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+    Some((channel(0)?, channel(2)?, channel(4)?))
 }
 
 /// The window background: `--color-bg` of the embedded design tokens.
 pub fn window_background() -> Option<(u8, u8, u8)> {
-    None
+    css_root_token(DESIGN_TOKENS, "--color-bg").and_then(parse_hex_color)
 }
 
 /// The URL without its query string or fragment, safe to write to a log (the pairing secret travels in the query).
 pub fn strip_query(url: &str) -> String {
-    url.to_string()
+    url.split(['?', '#']).next().unwrap_or("").to_string()
 }
 
 /// Opens the window on the local splash. The bridge is wired in by the next step.

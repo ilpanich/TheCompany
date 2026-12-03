@@ -10,10 +10,10 @@ January 2027 demo target = FORK, SHELL, SESS, ONB, ORG, WORK, INF, ROOM categori
 
 ### Fork baseline and guardrails (FORK)
 
-- [ ] **FORK-01**: Upstream baseline (Open Space 1.37.6, e8078aa) is recorded, and the inherited build still runs (`npm run check`, `lint`, `test`, `build` pass)
+- [x] **FORK-01**: Upstream baseline (Open Space 1.37.6, e8078aa) is recorded, and the inherited build still runs (`npm run check`, `lint`, `test`, `build` pass)
 - [ ] **FORK-02**: An asset and licence inventory lists every reused component, font, icon, sprite and outfit with its source and licence, with no unknowns
 - [ ] **FORK-03**: The current room and session flows are captured (screenshots or recordings plus notes) for later parity comparison
-- [ ] **FORK-04**: The Claude Code CLI behaviour the bridge depends on is documented in English (`docs/cli-contract.md`)
+- [x] **FORK-04**: The Claude Code CLI behaviour the bridge depends on is documented in English (`docs/cli-contract.md`)
 - [ ] **FORK-05**: Golden fixtures produced by the Node normalizer from `server/fixtures/*.jsonl` exist for Rust parity tests
 - [ ] **FORK-06**: Adversarial markdown, diff and HTML rendering tests exist and pass before the webview gets IPC access
 - [ ] **FORK-07**: UI, docs and project instructions are English-only; the French string tables are removed and the i18n layer kept
@@ -194,10 +194,10 @@ January 2027 demo target = FORK, SHELL, SESS, ONB, ORG, WORK, INF, ROOM categori
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FORK-01 | Phase 1 | Pending |
+| FORK-01 | Phase 1 | Complete |
 | FORK-02 | Phase 1 | Pending |
 | FORK-03 | Phase 1 | Pending |
-| FORK-04 | Phase 1 | Pending |
+| FORK-04 | Phase 1 | Complete |
 | FORK-05 | Phase 1 | Pending |
 | FORK-06 | Phase 1 | Pending |
 | FORK-07 | Phase 1 | Pending |

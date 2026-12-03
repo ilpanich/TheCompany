@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Tauri Shell and Graphics Gate
 status: executing
-stopped_at: Phase 1 UI-SPEC approved
-last_updated: "2026-12-03T18:02:33.651Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-03T20:20:50.471Z"
 last_activity: 2026-12-03
-last_activity_desc: Roadmap created (6 phases, 107/107 v1 requirements mapped)
-state_head: 5403841294a6294b41a07fc382768374b908f452
+last_activity_desc: Phase 01 execution started
+state_head: 331c0cbfb8f567ab8596fcd1ce53ee3300a435e1
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 42
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-03)
 
 **Core value:** Agents in different offices pick up cards on their own and complete them, handing work across offices and projects without double claims or overloading the office or the GPU, while the boss sees every card's state and can step in at any time.
-**Current focus:** Phase 1: Tauri Shell and Graphics Gate
+**Current focus:** Phase 01 — Tauri Shell and Graphics Gate
 
 ## Current Position
 
-Phase: 01 (Tauri Shell and Graphics Gate) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
+Phase: 01 (Tauri Shell and Graphics Gate) — EXECUTING
+Plan: 2 of 42
 Status: Ready to execute
-Last activity: 2026-12-03 — Roadmap created (6 phases, 107/107 v1 requirements mapped)
+Last activity: 2026-12-03 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -52,6 +52,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P02 | 25 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -65,6 +70,8 @@ Recent decisions affecting current work:
 - [Roadmap]: Every phase is a vertical MVP slice (`**Mode:** mvp`); detached out windows are dropped (FORK-08).
 - [Phase 3]: One reservation per worker, one leader per office, held jobs count toward WIP; the schema for held claims, checkpoints and shifts lands in Phase 3.
 - [Phase 5]: Conservative Antigravity reading: never inject card, handoff, kickoff, memory or plan text.
+- [Phase 01]: Baseline identity pinned between e8078aa and 49ee144, never HEAD (plan 01-01 edits server/index.ts in the same wave)
+- [Phase 01]: CLI contract: upstream-verified range 2.1.301-2.1.329; dev box 2.1.335 treated as unverified
 
 ### Pending Todos
 
@@ -88,6 +95,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T14:43:15.321Z
-Stopped at: Phase 1 UI-SPEC approved
-Resume file: .planning/phases/01-tauri-shell-and-graphics-gate/01-UI-SPEC.md
+Last session: 2026-12-03T20:20:50.439Z
+Stopped at: Completed 01-02-PLAN.md
+Resume file: None

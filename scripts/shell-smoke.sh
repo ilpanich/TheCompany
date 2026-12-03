@@ -8,6 +8,10 @@
 #   lock             a second shell on a data directory in use exits with code 2 and starts no Node child
 #   port-reuse       after a quit and relaunch on the same data directory the bridge listens on the same port
 #   server-failed    a Node that dies before its ready line is retried once, then the window shows the splash
+#   node-missing     a Node that cannot run: the window shows the node-missing splash and no server is started
+#   node-old         a Node older than 22.18: the window shows the node-old splash with the version it reported
+#   data-dir         a relative THECOMPANY_DIR and a data directory that cannot be created: the window shows the data-dir
+#                    splash with the path, no lock and no server, nothing is created in the working directory
 #   navigation-guard a page on the bridge origin that tries to leave it (location change, new window) stays where it is and
 #                    the attempt is logged as blocked; clicks on a new-window link hand https and mailto URLs to xdg-open
 #                    (a stand-in that records its arguments) and drop an ftp URL
@@ -98,6 +102,18 @@ wait_for() {
     sleep 0.5
   done
   fail "no '$pattern' line in shell.log after $seconds s; log: $(cat "$dir/data/shell.log" 2>/dev/null)"
+}
+
+# wait_out DIR PATTERN SECONDS: waits for an extended-regex match in DIR/shell.out (the shell's stdout and stderr), for the
+# cases that have no data directory and so no shell.log; fails if the launcher exits first.
+wait_out() {
+  local dir=$1 pattern=$2 seconds=$3
+  for _ in $(seq 1 $((seconds * 2))); do
+    if grep -Eq "$pattern" "$dir/shell.out" 2>/dev/null; then return 0; fi
+    kill -0 "$LAUNCHER_PID" 2>/dev/null || fail "the shell exited before '$pattern' appeared; output: $(tail -n 5 "$dir/shell.out" 2>/dev/null)"
+    sleep 0.5
+  done
+  fail "no '$pattern' line in the shell's output after $seconds s; output: $(tail -n 5 "$dir/shell.out" 2>/dev/null)"
 }
 
 # node_pid_of DIR: the last node pid the shell logged as ready.
@@ -235,6 +251,50 @@ EOF
   grep -q 'smoke: the server cannot start' "$dir/shell.out" || fail "the server's stderr was not echoed"
   kill -TERM "$SHELL_PID"
   echo "PASS server-failed"
+}
+
+case_node_missing() {
+  CASE=node-missing
+  local dir="$WORK/node-missing"
+  start_shell "$dir" THECOMPANY_NODE="$WORK/no-such-node"
+  wait_for "$dir" 'page-loaded tauri://localhost/index\.html\?state=node-missing' 30
+  local log="$dir/data/shell.log"
+  grep -q 'node-unusable' "$log" || fail "no node-unusable line in shell.log: $(cat "$log")"
+  ! grep -q 'node-ready' "$log" || fail "a server was started without Node: $(cat "$log")"
+  kill -TERM "$SHELL_PID"
+  echo "PASS node-missing"
+}
+
+case_node_old() {
+  CASE=node-old
+  local dir="$WORK/node-old"
+  # a Node that reports 20.1.0 and leaves a marker if anything ever runs it as a server
+  printf '#!/bin/sh\nif [ "$1" = "--version" ]; then echo v20.1.0; exit 0; fi\ntouch "%s/old-node-started"\nexit 1\n' "$WORK" > "$WORK/old-node"
+  chmod +x "$WORK/old-node"
+  start_shell "$dir" THECOMPANY_NODE="$WORK/old-node"
+  wait_for "$dir" 'page-loaded tauri://localhost/index\.html\?state=node-old&detail=v20\.1\.0' 30
+  [ ! -e "$WORK/old-node-started" ] || fail "the server was started with a Node that is too old"
+  kill -TERM "$SHELL_PID"
+  echo "PASS node-old"
+}
+
+case_data_dir() {
+  CASE=data-dir
+  local relative="smoke-relative-data-dir-$$"
+  # a relative THECOMPANY_DIR is refused: the path is shown as typed, nothing is created, nothing is started
+  local dir="$WORK/data-dir-relative"
+  start_shell "$dir" THECOMPANY_DIR="$relative/data"
+  wait_out "$dir" "page-loaded tauri://localhost/index\\.html\\?state=data-dir&detail=$relative%2Fdata" 30
+  [ ! -e "$relative" ] || { rm -rf "$relative"; fail "a relative THECOMPANY_DIR created $relative in the working directory"; }
+  ! grep -q 'node-ready' "$dir/shell.out" || fail "a server was started without a data directory"
+  kill -TERM "$SHELL_PID"
+  # a data directory that cannot be created: its path is the detail
+  dir="$WORK/data-dir-unwritable"
+  start_shell "$dir" THECOMPANY_DIR="/proc/thecompany-smoke/data"
+  wait_out "$dir" 'page-loaded tauri://localhost/index\.html\?state=data-dir&detail=%2Fproc%2Fthecompany-smoke%2Fdata' 30
+  ! grep -q 'node-ready' "$dir/shell.out" || fail "a server was started without a data directory"
+  kill -TERM "$SHELL_PID"
+  echo "PASS data-dir"
 }
 
 case_navigation_guard() {
@@ -418,7 +478,7 @@ case_wayland_app_id() {
   echo "PASS wayland-app-id"
 }
 
-for name in tracer kill-9 lock port-reuse server-failed navigation-guard single-instance wayland-app-id; do
+for name in tracer kill-9 lock port-reuse server-failed node-missing node-old data-dir navigation-guard single-instance wayland-app-id; do
   want_case "$name" || continue
   case "$name" in
     tracer) case_tracer ;;
@@ -426,6 +486,9 @@ for name in tracer kill-9 lock port-reuse server-failed navigation-guard single-
     lock) case_lock ;;
     port-reuse) case_port_reuse ;;
     server-failed) case_server_failed ;;
+    node-missing) case_node_missing ;;
+    node-old) case_node_old ;;
+    data-dir) case_data_dir ;;
     navigation-guard) case_navigation_guard ;;
     single-instance) case_single_instance ;;
     wayland-app-id) case_wayland_app_id ;;

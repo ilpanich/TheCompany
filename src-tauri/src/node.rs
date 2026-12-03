@@ -294,10 +294,14 @@ pub struct BridgeConfig {
     pub data_dir: PathBuf,
 }
 
-/// What the supervisor tells its caller, in order: at most one of `Ready`, `NotReady` or `Failed`, then `Exited` when a
-/// ready child stops by itself.
+/// What the supervisor tells its caller, in order: at most one of `Ready`, `NotReady`, `NodeMissing`, `NodeOld` or `Failed`,
+/// then `Exited` when a ready child stops by itself.
 #[derive(Debug, PartialEq, Eq)]
 pub enum BridgeEvent {
+    /// Node cannot be run; the text says why (for the log, the splash has no detail for it). Nothing was started.
+    NodeMissing(String),
+    /// Node runs but is older than [`MIN_NODE`]; the text is the version it reported (`v20.1.0`). Nothing was started.
+    NodeOld(String),
     /// The child said it listens on `port`; the window may be paired with it.
     Ready { port: u16, pid: u32 },
     /// No ready line within [`READY_TIMEOUT`]. The child keeps running; the splash's own timer speaks.
@@ -476,16 +480,20 @@ pub fn run_bridge(
 ) {
     match check_node(&config.node) {
         NodeCheck::Ok => {}
-        NodeCheck::Missing(text) | NodeCheck::Unreadable(text) => {
+        NodeCheck::Missing(text) => {
+            log.line(&format!("node-unusable {text}"));
+            emit(BridgeEvent::NodeMissing(text));
+            return;
+        }
+        // The splash has no state for "a program named node that prints no version"; it is the generic failure.
+        NodeCheck::Unreadable(text) => {
             log.line(&format!("node-unusable {text}"));
             emit(BridgeEvent::Failed(text));
             return;
         }
         NodeCheck::Old(version) => {
             log.line(&format!("node-old {version}"));
-            emit(BridgeEvent::Failed(format!(
-                "Found Node.js {version}; 22.18 or newer is needed"
-            )));
+            emit(BridgeEvent::NodeOld(version));
             return;
         }
     }
@@ -951,9 +959,29 @@ mod tests {
         let marker = dir.join("started");
         let node = fake_node(&dir, "v20.1.0", &format!("touch '{}'", marker.display()));
         let (events, _) = supervise(&dir, &node);
-        assert_eq!(events.len(), 1);
-        assert!(matches!(&events[0], BridgeEvent::Failed(text) if text.contains("v20.1.0")));
+        assert_eq!(events, vec![BridgeEvent::NodeOld("v20.1.0".into())]);
         assert!(!marker.exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_node_that_cannot_run_is_reported_as_missing_without_starting_anything() {
+        let dir = scratch("missing-node");
+        let (events, shared) = supervise(&dir, &dir.join("no-such-node"));
+        assert_eq!(events.len(), 1, "{events:?}");
+        assert!(
+            matches!(&events[0], BridgeEvent::NodeMissing(text) if text.contains("no-such-node"))
+        );
+        assert!(shared.lock().unwrap().is_none());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_node_that_prints_no_version_is_the_generic_failure() {
+        let dir = scratch("odd-node");
+        let node = fake_node(&dir, "hello", "true");
+        let (events, _) = supervise(&dir, &node);
+        assert_eq!(events, vec![BridgeEvent::Failed("hello".into())]);
         fs::remove_dir_all(dir).unwrap();
     }
 }

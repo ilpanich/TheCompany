@@ -66,3 +66,4 @@ release/
 # The Rust shell (cargo build output) and the default data dir if THECOMPANY_DIR points inside the repo
 target/
 .thecompany/
+src-tauri/gen/

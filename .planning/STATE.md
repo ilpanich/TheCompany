@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Tauri Shell and Graphics Gate
 status: executing
-stopped_at: Completed 01-06-PLAN.md
-last_updated: "2026-12-03T21:09:03.967Z"
+stopped_at: Completed 01-07-PLAN.md
+last_updated: "2026-12-03T21:31:27.174Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 01 execution started
-state_head: 54dff4fee5a48e56b5bf07d41c868ef0b62ce5d9
+state_head: 7aa36d1fff592d5ae50028836909308354e0cdbc
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 42
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-03)
 ## Current Position
 
 Phase: 01 (Tauri Shell and Graphics Gate) — EXECUTING
-Plan: 7 of 42
+Plan: 8 of 42
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 01 execution started
 
@@ -62,6 +62,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P04 | 2 min | 1 tasks | 5 files |
 | Phase 01 P05 | 14 min | 1 tasks | 5 files |
 | Phase 01 P06 | 75 min | 3 tasks | 22 files |
+| Phase 01 P07 | 21 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -84,6 +85,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-04: OFFICE_DIR wins over THECOMPANY_DIR, empty THECOMPANY_DIR counts as unset; default data dir ~/.thecompany; identity mirrored by test, no colour constant
 - [Phase 01]: 01-05: capability audit is a Rust integration test (cargo test); main-local has zero permissions, commands(&[]) in build.rs, CSP closed for the splash
 - [Phase 01]: 01-06: fresh server and data dir per capture flow; festivals seeded off and detailedActions on for edit-diff; upstream header at 380px measured with search and settings past the edge (baseline for the backstop)
+- [Phase 01]: 01-07: data-dir lock taken in setup (after plugins) so default-instance second launch is handled by single-instance plugin and explicit data dirs exit 2 on the lock
+- [Phase 01]: 01-07: window identity via glib::set_prgname(APP_ID); enableGTKAppId and gdk program class rejected after measurement; X11 WM_CLASS class part stays capitalised (open item for 01-40/01-41)
+- [Phase 01]: 01-07: bridge origin allowed only while a ready server is behind it; capability audit now allow-lists exactly the single-instance plugin
 
 ### Pending Todos
 
@@ -107,6 +111,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T21:09:03.932Z
-Stopped at: Completed 01-06-PLAN.md
+Last session: 2026-12-03T21:31:27.139Z
+Stopped at: Completed 01-07-PLAN.md
 Resume file: None

@@ -39,7 +39,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Every screen, doc and project instruction is in English (French tables removed, i18n layer kept); Telegram/messengers, Tailscale, music, mods, What's New, Mac auto-update, the Claude Desktop link and detached out windows are gone; and `npm run check`, `lint`, `test` and `build` still pass from the recorded e8078aa baseline.
   4. The repo holds an asset and licence inventory with no unknowns, captured room and session flows for parity comparison, an English `docs/cli-contract.md`, and golden fixtures produced by the Node normalizer from `server/fixtures/*.jsonl`.
   5. Adversarial markdown, diff and HTML rendering tests pass, and the webview's capability file has no wildcard and no fs, shell, http or sql plugin.
-**Plans**: 10/42 plans executed
+**Plans**: 11/42 plans executed
 
 Plans:
 **Wave 1**
@@ -59,7 +59,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 01-10-PLAN.md — Splash states driven by the shell
-- [ ] 01-11-PLAN.md — Remove Telegram and messengers on the server
+- [x] 01-11-PLAN.md — Remove Telegram and messengers on the server
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 01-12-PLAN.md — Conditional NVIDIA mitigations and machine evidence
@@ -222,7 +222,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → (January 2027 demo) →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Tauri Shell and Graphics Gate | 10/42 | In Progress | - |
+| 1. Tauri Shell and Graphics Gate | 11/42 | In Progress | - |
 | 2. Claude Sessions on Rust | 0/0 | Not started | - |
 | 3. Company Workflow on Claude | 0/0 | Not started | - |
 | 4. Local GPU Scheduling and January Demo | 0/0 | Not started | - |

@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Tauri Shell and Graphics Gate
 status: executing
-stopped_at: Completed 01-10-PLAN.md
-last_updated: "2026-12-03T21:56:22.379Z"
+stopped_at: Completed 01-11-PLAN.md
+last_updated: "2026-12-03T22:00:19.352Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 01 execution started
-state_head: 1a712c1eb80adcb4e6a946efbe1cb69eab8cd2ae
+state_head: 1f3b5fe6f03c30e6258a7a41e2d98279dc0afa61
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 42
-  completed_plans: 10
+  completed_plans: 11
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-03)
 ## Current Position
 
 Phase: 01 (Tauri Shell and Graphics Gate) — EXECUTING
-Plan: 11 of 42
+Plan: 12 of 42
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 01 execution started
 
@@ -66,6 +66,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P08 | 50 min | 2 tasks | 7 files |
 | Phase 01 P09 | 25 min | 2 tasks | 12 files |
 | Phase 01 P10 | 35min | 1 tasks | 9 files |
+| Phase 01 P11 | 20 min | 1 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -96,6 +97,7 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-09: Desktop link removal limited to Desktop-record reads (archived, source branch) and the borrowed flag; transcript-adoption path kept for a later sweep
 - [Phase 01]: 01-10: the shell sends a splash state code and a raw detail; the splash templates the wording (Found Node.js {detail}) from one STATES table
 - [Phase 01]: 01-10: an unusable data directory opens the data-dir splash in an incognito window with no lock and no server, instead of exiting
+- [Phase 01]: 01-11: send_file MCP tool and trigger notifyDone removed with the messengers (they only served chat bots); old triggers.json fields are ignored on load
 
 ### Pending Todos
 
@@ -119,6 +121,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T21:56:22.343Z
-Stopped at: Completed 01-10-PLAN.md
+Last session: 2026-12-03T22:00:19.317Z
+Stopped at: Completed 01-11-PLAN.md
 Resume file: None

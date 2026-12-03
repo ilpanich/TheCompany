@@ -52,13 +52,13 @@ Non-exhaustive list of known-good components this phase touches or must keep wor
 |-----------|-------------|-------|
 | Modal (native `<dialog>`) | `src/command/Modal.tsx` | Settings, onboarding and every dialog. `data-autofocus` takes focus on open. Unchanged. |
 | ConnectionBanner, Toasts, AttentionAnnouncer | `src/command/Notices.tsx` | `cp-banner` with `data-tone='error'` or `'neutral'`; copy changes only (see Copywriting). |
-| Header | `src/command/Header.tsx` | Loses Radio, ModsButton, the dashboards view button and the app-update dot. |
+| Header | `src/command/Header.tsx` | Loses Radio, ModsButton and the app-update dot. The dashboards view button stays; its news dot now means a session on a dashboard waits for you (amended 2026-12-03 per D-29). |
 | Tooltip | `src/design/Tooltip.tsx` | Unchanged; every header icon keeps its tooltip. |
 | Tour | `src/command/Tour.tsx` | Slide list shrinks; arrows and dots are driven by `slides.length`. |
 | Onboarding | `src/command/Onboarding.tsx` | Loses the language picker and the What's New hook; steps otherwise unchanged. |
 | SettingsDialog, PreferenceFields | `src/command/SettingsDialog.tsx`, `src/command/PreferenceFields.tsx` | Loses sections and fields of removed features and the language selector. |
 | ErrorBoundary | `src/command/ErrorBoundary.tsx` | Unchanged; must not trigger on the adversarial corpus (FORK-06). |
-| Icons | `src/command/Icons.tsx` | Remove icons that only removed features used (Telegram brand mark, mods, dashboards, radio, pop-out). |
+| Icons | `src/command/Icons.tsx` | Remove icons that only removed features used (Telegram brand mark, mods, radio, pop-out). `DashboardIcon` and `GripIcon` stay with the kept dashboards (amended 2026-12-03 per D-29). |
 
 ---
 
@@ -125,7 +125,7 @@ Window-colour consistency: the native window `backgroundColor` (Rust or `tauri.c
 - Address the user as "you". Do not introduce the word "boss", "company", "office hiring" or any Phase 3 vocabulary into the UI: the room is still "the office" and sessions are still sessions.
 - Sentence case for titles, buttons and menu items. Keep the existing typography of the English dictionary: typographic apostrophe (’) and curly quotes (“ ”), the ellipsis character (…) for in-progress text, no trailing period on buttons and labels, a period on full sentences.
 - No emoji, in UI strings or docs.
-- Remove, do not translate, every string belonging to a removed feature (keys deleted from `en`, not left orphaned). Keys that stay must lose references to removed features (Telegram, phone, mods, radio, dashboards, pop-out windows, Mac).
+- Remove, do not translate, every string belonging to a removed feature (keys deleted from `en`, not left orphaned). Keys that stay must lose references to removed features (Telegram, phone, mods, radio, pop-out windows, Mac). The dashboard keys stay with the kept dashboards and are reworded from mods to sessions (amended 2026-12-03 per D-29).
 - Meta: `index.html` `<title>` is `TheCompany`; `<meta name="description">` is "A pixel-art office to run several Claude Code sessions at once."; the sr-only `<h1>` in `Header.tsx` is `PRODUCT_NAME`.
 
 ### Contract table
@@ -153,7 +153,7 @@ Window-colour consistency: the native window `backgroundColor` (Rust or `tauri.c
 | Tour slide `automata` | …They tell you on Telegram and you answer from your phone. | Every morning at 8, or as soon as a ticket is assigned to you. They start on their own and show up in the server room. (rewrite without messengers or phone) |
 | Tour slide `mods` | A window made for you, in one sentence | slide and its art deleted |
 | Tour slide `layout` | …a conversation can pop out into its own window, above your other apps. | `Tab` hides everything but the room, {modifier} . switches to focus mode. (drop the pop-out sentence) |
-| `showcase.whatsNew.*` and `showcase.actions.{mods,dashboards}` | release notes and action labels | deleted |
+| `showcase.whatsNew.*` and `showcase.actions.{mods,dashboards}` | What's New release notes and their action labels | deleted with What's New, their only reader. Deleting the `dashboards` action label does not remove the dashboards: they are kept, and their `common.dashboards*` keys and `dashboards` string group stay (amended 2026-12-03 per D-29) |
 
 `MODIFIER` stays platform-derived (Ctrl on Linux); no Mac wording ("on your Mac", Cmd) may remain in any English string.
 
@@ -186,10 +186,10 @@ Applicable state considerations resolved: 10 covered, 3 backstop, 1 unresolved. 
 | error | Server dies after the office loaded | ✅ covered | The shell navigates the window to the splash with `server-exited`; if that navigation is not implemented, the in-app `ConnectionBanner` `stopped` copy applies and is equivalent in meaning. |
 | long-text | Splash detail line (path, error output) | ✅ covered | Detail wraps (`overflow-wrap: anywhere`), max 3 lines then clipped with an ellipsis, full text available by selection and in the shell's stderr log. |
 | overflow | Splash at the 380 x 520 minimum window | ✅ covered | One centred column, `max-width` 28rem, `padding` `--space-4`; nothing scrolls horizontally; vertical scroll allowed if the window is shorter than the content. |
-| overflow | Header after removing Radio, Mods and Dashboards | 🧪 backstop | At 380 px wide the header must still fit the three room buttons, search, settings and the quota meter without clipping; verified by a Playwright capture at 380 x 700 in the flow script. |
+| overflow | Header after removing Radio and Mods; the Dashboards button stays (amended 2026-12-03 per D-29) | 🧪 backstop | At 380 px wide the header must still fit the three room buttons, the dashboards button, search, settings and the quota meter without clipping; verified by a Playwright capture at 380 x 700 in the flow script. |
 | zero-one-many | Onboarding tour after the slide cut | ✅ covered | `SLIDES` goes from `room, parallel, automata, mods, browser, layout` to `room, parallel, automata, browser, layout`; onboarding shows 4 (`parallel`, `automata`, `browser`, `layout`; `room` is already drawn in Welcome); dots, "n of N" label and arrow keys are driven by `slides.length`, never a hard-coded count. |
 | populated | Settings nav and search palette after removals | ✅ covered | No section, row or palette entry references a removed feature; a persisted selection or deep link to a removed section falls back to the first section. |
-| populated | Persisted view and layout state | ✅ covered | A stored `view: 'dashboards'`, stored mod/out window layout keys or a stored `language: 'fr'` degrade to the default (`'salle'`, ignored, English) without error or empty screen. |
+| populated | Persisted view and layout state | ✅ covered | A stored `view: 'dashboards'` still opens the dashboards (amended 2026-12-03 per D-29). Any other unknown stored view, stored mod/out window layout keys or a stored `language: 'fr'` degrade to the default (`'salle'`, ignored, English) without error or empty screen. |
 | zero-one-many | Office room with 20 sessions | 🧪 backstop | The graphics-gate capture with 20 sessions on X11 and Wayland is the check: about 15 fps, every desk and bubble drawn, no clipping or overlap beyond upstream behaviour. |
 | error | Connection banner (server stopped, browser not paired) | ✅ covered | Keeps the inherited `ConnectionBanner` behaviour; only the `notices.stopped` / `notices.unpaired` copy changes (Copywriting table), and the phone-pairing variant is removed with Tailscale. |
 | empty | Office with no session (fresh `~/.thecompany`) | ✅ covered | Existing empty-room behaviour is unchanged; the Playwright "room idle" capture is the reference. |
@@ -224,14 +224,14 @@ Deleted, not hidden behind a flag. After deletion, no label, tooltip, setting, p
 | Telegram / messengers | Connections page and its settings entry; messenger fields in the automaton dialog; Telegram brand mark and `--brand-telegram`, `--brand-slack`, `--brand-discord` tokens if no other use remains; Telegram art in the tour |
 | Tailscale / phone access | Phone access section in Settings, the phone-authorisation banner text, the `Settings > Phone` references. The touch-screen media query `usePhone` stays: it is layout, not Tailscale. |
 | Music | Radio control in the header, the radio setting and palette entries |
-| Mods | Mods button and panel, mod windows, dashboards view and its header button, key-vault rows scoped to mods, mods tour slide and art, mod objects in room themes |
+| Mods | Mods button and panel, mod windows, key-vault rows scoped to mods, mods tour slide and art, mod objects in room themes. The dashboards view and its header button stay, with sessions as tiles instead of mods (amended 2026-12-03 per D-29, plan 01-42) |
 | What's New | Dialog, its onboarding hook, the Settings entry; the `npm test` release gate |
 | Mac auto-update | "Update ready" header indicator, update action in Settings |
 | Claude Desktop link | Desktop-archive and borrowed-worktree indicators in the branch card and switch-off dialog (worktree isolation itself stays) |
 | Detached out windows | Pop-out and put-back buttons on session, browser and PiP headers, `.cp-out` styles, the `?out=` route |
 | Language choice | Language selector in onboarding and in Settings, `Français` option |
 
-Rules for the closed-up layout: the header keeps the three room buttons (office, break room, server room), search, settings and the quota meter in their existing order; tooltips and `aria-label`s of what remains are unchanged except for the translated product name; no other control moves, resizes or restyles.
+Rules for the closed-up layout: the header keeps the three room buttons (office, break room, server room), the dashboards button (amended 2026-12-03 per D-29), search, settings and the quota meter in their existing order; tooltips and `aria-label`s of what remains are unchanged except for the translated product name; no other control moves, resizes or restyles.
 
 ### Frame probe and graphics override (SHELL-03, D-08, D-09)
 

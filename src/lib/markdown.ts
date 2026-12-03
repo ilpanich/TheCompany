@@ -5,6 +5,7 @@ import { Marked } from 'marked';
 import { findMentions } from '../../shared/mentions.ts';
 import { t } from '../i18n/index.ts';
 import { SAFE_URL } from './links.ts';
+import { guard } from './markdown-guard.ts';
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -13,6 +14,12 @@ const copyButton = () => `<button type="button" class="cp-code__copy" data-copy 
   + '<svg class="cp-icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
   + '<g class="cp-code__clipboard"><rect x="4.5" y="3" width="8" height="10.5" rx="1.5"/><path d="M6.5 3V2h4v1"/></g>'
   + '<path class="cp-code__done" d="M3.5 8.5l3 3 6-7"/></svg></button>';
+
+/** A code block as the renderer writes it: `body` is already escaped, `language` an attribute or nothing. */
+const codeBlock = (body: string, language = '') => `<div class="cp-code"><pre><code${language}>${body}</code></pre>${copyButton()}</div>\n`;
+
+/** Text marked is not given (over a guard limit, or marked threw), shown as a plain escaped block. */
+export const escapedFallback = (text: string) => codeBlock(escapeHtml(`${text.replace(/\n$/, '')}\n`));
 
 // the session names "@" can name, for the text being parsed (marked has no per-call option an extension can read)
 let names: readonly string[] = [];
@@ -40,13 +47,14 @@ marked.use({
     code({ text, lang, escaped }) {
       const language = /^[\w+-]+$/.test(lang ?? '') ? ` class="language-${lang}"` : '';
       const body = `${text.replace(/\n$/, '')}\n`;
-      return `<div class="cp-code"><pre><code${language}>${escaped ? body : escapeHtml(body)}</code></pre>${copyButton()}</div>\n`;
+      return codeBlock(escaped ? body : escapeHtml(body), language);
     },
   },
 });
 
 /** `mentions`: the session names an "@" in the text can name, shown as in the field. */
 export function mdToHtml(text: string, mentions: readonly string[] = []): string {
+  if (guard(text).exceeded) return escapedFallback(text);
   names = mentions;
-  return marked.parse(text, { async: false }) as string;
+  try { return marked.parse(text, { async: false }) as string; } catch { return escapedFallback(text); }
 }

@@ -43,6 +43,13 @@ describe('the markdown guard', () => {
     assert.equal(guard('lorem ipsum '.repeat(30_000)).exceeded, true, '360 kB in one block is not a message');
   });
 
+  it('refuses a text of too many lines or too many blocks, where marked costs a little each', () => {
+    assert.equal(guard('\n'.repeat(LIMITS.lines + 1)).exceeded, true);
+    assert.equal(guard('a\n\n'.repeat(LIMITS.blocks + 1)).exceeded, true);
+    assert.equal(guard('a\n\n'.repeat(LIMITS.blocks)).exceeded, false);
+    assert.equal(guard('a\n'.repeat(5000)).exceeded, false, 'a long block is counted once');
+  });
+
   it('refuses a block thick with delimiters, where marked is quadratic', () => {
     for (const unit of ['*a ', '**a ', '~a ', '@a ', '_a ']) assert.equal(guard(unit.repeat(5000)).exceeded, true, unit);
     assert.equal(guard('*a '.repeat(100)).exceeded, false);

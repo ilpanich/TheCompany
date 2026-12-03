@@ -169,7 +169,7 @@ None.
 None - no external service configuration required.
 
 ## Next Phase Readiness
-Plan 01-23 can reuse `src/lib/html-allow-list.ts` and the Vite SSR loading pattern for `DiffBlock.tsx` and the served-HTML sink. `npm test`: 1406 tests, 1403 pass, 3 skipped (the 3 pre-existing baseline skips); check, lint and build pass; `dist/` removed; `node_modules/` (from `npm ci --ignore-scripts`) left in place.
+Plan 01-23 can reuse `src/lib/html-allow-list.ts` and the Vite SSR loading pattern for `DiffBlock.tsx` and the served-HTML sink. `npm test`: 1406 tests, 1403 pass, 3 skipped (the 3 pre-existing baseline skips); check, lint and build pass; `dist/` and `node_modules/` (installed with `npm ci --ignore-scripts` for this plan) removed.
 
 ## Self-Check: PASSED
 All five created files exist; commits 205efb5, 5529313, 15bfa68, 946d32a are ancestors of HEAD; acceptance greps: skip/todo count 0 in both adversarial test files, `markdown-guard` in markdown.ts = 1, `XSS_CORPUS` in html-allow-list.ts = 1, `export function highlightBlocks` = 1.

@@ -61,12 +61,15 @@ import { installFilter } from './playwright-filter.ts';
 import { answerSecrets, installScript, SecretStore, secretsKey } from './secrets.ts';
 import { accountsBrowserOf, Browsers, browserKey, browserMcpConfig, findChrome, openUserChrome, testerAgents, testerLane, userMcpServers } from './browser.ts';
 import { browserId, laneOf, sessionOfBrowser } from '../shared/browser.ts';
+import { installStdinWatchdog, readyLine, shellModeEnabled } from './shell-mode.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const HOST = '127.0.0.1';
 const DEV_PORT = 5174;
 const DEV = process.argv.includes('--dev');
+/** started by the native shell (src-tauri): a ready line on stdout, a watchdog on stdin, no browser opened */
+const SHELL = shellModeEnabled(process.env);
 const ARC = '/Applications/Arc.app';
 const PING_INTERVAL_MS = 25_000;
 const MAX_BUFFERED_BYTES = 8_000_000;
@@ -927,19 +930,24 @@ server.listen(config.port, HOST, () => {
   modsServer.listen(config.modsPort, HOST);
   const address = `http://${HOST}:${DEV ? DEV_PORT : config.port}`;
   const pairLink = `${address}/pair?secret=${secret}`;
-  console.log('');
-  console.log('  Open Space');
-  console.log(`  ->  ${address}${DEV ? st.console.devBridge : st.console.bookmark}`);
-  console.log(st.console.pair(pairLink));
-  console.log(st.console.folders(config.roots.join(path.delimiter)));
-  console.log(st.console.data(config.dataDir));
-  console.log(claude ? `  Claude Code ${installedClaude} (${claude.path})` : st.console.claudeMissing);
-  console.log(st.console.stopHint);
-  console.log('');
-  appPort?.postMessage({ t: 'ready', link: pairLink });
+  if (SHELL) {
+    // the native shell reads this one line, not the localized banner, and pairs by itself from the secret file
+    console.log(readyLine(config.port));
+  } else {
+    console.log('');
+    console.log('  Open Space');
+    console.log(`  ->  ${address}${DEV ? st.console.devBridge : st.console.bookmark}`);
+    console.log(st.console.pair(pairLink));
+    console.log(st.console.folders(config.roots.join(path.delimiter)));
+    console.log(st.console.data(config.dataDir));
+    console.log(claude ? `  Claude Code ${installedClaude} (${claude.path})` : st.console.claudeMissing);
+    console.log(st.console.stopHint);
+    console.log('');
+    appPort?.postMessage({ t: 'ready', link: pairLink });
+  }
   // read the transcripts now, so that the first opening of the usage view is quick
   usage.report().catch((error: unknown) => log('usage', error));
-  if (process.argv.includes('--open') && !DEV) {
+  if (process.argv.includes('--open') && !DEV && !SHELL) {
     // open tabs reconnect on their own: a new one only when none came back
     setTimeout(() => {
       if (clients.size > 0 || stopping) return;
@@ -973,5 +981,7 @@ async function shutdown() {
   process.exit(0);
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => { void shutdown(); });
+// Started by the native shell: it holds our stdin open, so end-of-file means it is gone and we stop (no orphaned server)
+if (SHELL) installStdinWatchdog(process.stdin, () => { void shutdown(); });
 // Windows has no signals: the app asks through its port
 appPort?.on('message', ({ data }) => { if (data.t === 'shutdown') void shutdown(); });

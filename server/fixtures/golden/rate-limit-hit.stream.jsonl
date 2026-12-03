@@ -1,0 +1,7 @@
+{"o":"init","v":{"commands":["clear","compact"],"conversationId":"id-1","model":"claude-opus-5-5","socket":"","version":"2.1.319"}}
+{"o":"emit","v":{"k":"init","model":"claude-opus-5-5"}}
+{"o":"quota","v":{"fiveHour":1,"resetsAt":"<time>","windows":[{"name":"five_hour","resetsAt":"<time>","utilization":1},{"name":"seven_day","resetsAt":"<time>","utilization":0.61}]}}
+{"o":"limit","v":{"kind":"five_hour","resetsAt":"<time>"}}
+{"o":"spend","v":0}
+{"o":"emit","v":{"k":"say","text":"You've hit your 5-hour limit · resets 7pm (Europe/Paris)","who":"chef"}}
+{"o":"result","v":{"ms":612,"ok":false,"text":"You've hit your 5-hour limit · resets 7pm (Europe/Paris)"}}

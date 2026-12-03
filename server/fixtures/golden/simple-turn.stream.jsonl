@@ -1,0 +1,11 @@
+{"o":"init","v":{"commands":["kit:new","kit:status","superpowers:brainstorming","compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"","version":"2.1.301"}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"partial","v":{"text":"pong","who":"chef"}}
+{"o":"spend","v":0.004636370000000001}
+{"o":"context","v":{"used":35106}}
+{"o":"emit","v":{"k":"say","text":"pong","who":"chef"}}
+{"o":"quota","v":{"fiveHour":0.02,"resetsAt":"<time>","windows":[{"name":"five_hour","resetsAt":"<time>","utilization":0.02},{"name":"seven_day","resetsAt":"<time>","utilization":0.1}]}}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":2429,"ok":true,"text":"pong"}}

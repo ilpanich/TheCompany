@@ -1,0 +1,4 @@
+{"o":"emit","v":{"detail":"/tmp/automata-fixture/notes.txt","id":"id-1","k":"act","tool":"Read","who":"chef"}}
+{"o":"emit","v":{"id":"id-1","k":"act_done","ok":true,"who":"chef"}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"emit","v":{"k":"say","text":"2","who":"chef"}}

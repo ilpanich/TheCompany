@@ -1,0 +1,16 @@
+{"o":"init","v":{"commands":["compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"/tmp/cc-socks/22286.sock","version":""}}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"emit","v":{"detail":"select:SendMessage","id":"id-2","k":"act","tool":"ToolSearch","who":"chef"}}
+{"o":"emit","v":{"id":"id-2","k":"act_done","ok":true,"who":"chef"}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"emit","v":{"detail":"→ Bob Test: ping","id":"id-3","k":"act","tool":"SendMessage","who":"chef"}}
+{"o":"emit","v":{"id":"id-3","k":"act_done","ok":true,"output":{"lines":["{\"success\":true,\"message\":\"“ping” → Bob Test (another Claude session on this machine; in that session's inbox, not yet read by its Claude — a [Cross-session delivery notice] follows if that session holds it (usually a different permission mode) or refuses it)\",\"msg_id\":\"742b069b-6d44-49ab-8cfa-eecc6"],"total":1},"who":"chef"}}
+{"o":"emit","v":{"k":"say","text":"Le message « ping de Alice » a été envoyé à la session « Bob Test », avec le résumé « ping ». La session l'a reçu dans sa boîte de réception, mais je ne sais pas encore si son Claude l'a lu.","who":"chef"}}
+{"o":"result","v":{"ms":6870,"ok":true,"text":"Le message « ping de Alice » a été envoyé à la session « Bob Test », avec le résumé « ping ». La session l'a reçu dans sa boîte de réception, mais je ne sais pas encore si son Claude l'a lu."}}
+{"o":"init","v":{"commands":["compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"/tmp/cc-socks/22286.sock","version":""}}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"emit","v":{"k":"say","text":"Bob Test a répondu : « Pong de Bob : ping bien reçu. » Le message est bien arrivé à la session, et aucune action n'est demandée.","who":"chef"}}
+{"o":"emit","v":{"from":"Bob Test","k":"peer","text":"Pong de Bob : ping bien reçu."}}
+{"o":"result","v":{"ms":2173,"ok":true,"text":"Bob Test a répondu : « Pong de Bob : ping bien reçu. » Le message est bien arrivé à la session, et aucune action n'est demandée."}}

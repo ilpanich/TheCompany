@@ -1,0 +1,4 @@
+{"detail":"/tmp/automata-fixture/notes.txt","id":"id-1","k":"act","tool":"Read","who":"chef"}
+{"id":"id-1","k":"act_done","ok":true,"who":"chef"}
+{"k":"think","who":"chef"}
+{"k":"say","text":"2","who":"chef"}

@@ -1,0 +1,50 @@
+{"o":"init","v":{"commands":["compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"/tmp/cc-socks/93919.sock","version":""}}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"spend","v":0.00058947}
+{"o":"context","v":{"used":44657}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"context","v":{"used":44657}}
+{"o":"emit","v":{"detail":"select:SendMessage","id":"id-2","k":"act","tool":"ToolSearch","who":"chef"}}
+{"o":"emit","v":{"id":"id-2","k":"act_done","ok":true,"who":"chef"}}
+{"o":"spend","v":0.0009009300000000001}
+{"o":"context","v":{"used":46890}}
+{"o":"emit","v":{"detail":"→ a7aee1b457a5fc39d: Resume sleeper agent with one more sleep","id":"id-3","k":"act","tool":"SendMessage","who":"chef"}}
+{"o":"background","v":[]}
+{"o":"emit","v":{"id":"id-4","k":"hire","name":"Bob","prompt":"Run Bash `sleep 15` once more, then reply with the single word resumed.","task":"Sleeper","type":"general-purpose"}}
+{"o":"emit","v":{"id":"id-3","k":"act_done","ok":true,"output":{"lines":["{\"success\":true,\"message\":\"Resuming agent a7aee1b\",\"resumedAgentId\":\"a7aee1b457a5fc39d\",\"pin\":{\"id\":\"a7aee1b457a5fc39d\",\"name\":\"a7aee1b457a5fc39d\",\"ref\":\"4858c4\"}}"],"total":1},"who":"chef"}}
+{"o":"spend","v":0.00052964}
+{"o":"context","v":{"used":47164}}
+{"o":"emit","v":{"k":"say","text":"sent","who":"chef"}}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":5090,"ok":true,"text":"sent"}}
+{"o":"spend","v":0.0018354800000000002}
+{"o":"emit","v":{"k":"think","who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"emit","v":{"detail":"sleep 20","id":"id-5","k":"act","tool":"Bash","who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"emit","v":{"id":"id-5","k":"act_done","ok":true,"output":{"lines":["(Bash completed with no output)"],"total":1},"who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"spend","v":0.00054261}
+{"o":"emit","v":{"detail":"sleep 20","id":"id-6","k":"act","tool":"Bash","who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"emit","v":{"id":"id-6","k":"act_done","ok":true,"output":{"lines":["(Bash completed with no output)"],"total":1},"who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"spend","v":0.000362485}
+{"o":"emit","v":{"detail":"sleep 20","id":"id-7","k":"act","tool":"Bash","who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"emit","v":{"id":"id-7","k":"act_done","ok":true,"output":{"lines":["(Bash completed with no output)"],"total":1},"who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"spend","v":0.00036371499999999997}
+{"o":"emit","v":{"detail":"sleep 15","id":"id-8","k":"act","tool":"Bash","who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"emit","v":{"id":"id-8","k":"act_done","ok":true,"output":{"lines":["(Bash completed with no output)"],"total":1},"who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"spend","v":0.00037032}
+{"o":"emit","v":{"k":"report","text":"done\n\nresumed","who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"emit","v":{"k":"leave","ms":87652,"ok":true,"tokens":34359,"tools":5,"who":"toolu_011wextvJCeHP1eMLv9u8B19"}}
+{"o":"background","v":[]}
+{"o":"init","v":{"commands":["compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"/tmp/cc-socks/93919.sock","version":""}}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"spend","v":0.00055438}
+{"o":"context","v":{"used":47567}}
+{"o":"emit","v":{"k":"say","text":"Le sous-agent \"Sleeper\" a fini : il répond « done » puis « resumed ». Rien d'autre à faire.","who":"chef"}}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":1914,"ok":true,"text":"Le sous-agent \"Sleeper\" a fini : il répond « done » puis « resumed ». Rien d'autre à faire."}}
+{"o":"init","v":{"commands":["compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"/tmp/cc-socks/93919.sock","version":""}}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":3,"ok":true,"text":""}}

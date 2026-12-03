@@ -1,0 +1,20 @@
+{"o":"init","v":{"commands":["kit:new","kit:status","superpowers:brainstorming","compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"","version":"2.1.301"}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"spend","v":0.0041468}
+{"o":"context","v":{"used":35139}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"context","v":{"used":35139}}
+{"o":"emit","v":{"detail":"touch denied-file.txt","id":"id-2","k":"act","tool":"Bash","who":"chef"}}
+{"o":"request","v":{"input":{"command":"touch denied-file.txt","description":"Create empty file denied-file.txt in current directory"},"requestId":"id-3","suggestions":[{"behavior":"allow","destination":"localSettings","rules":[{"ruleContent":"touch denied-file.txt","toolName":"Bash"}],"type":"addRules"}],"tool":"Bash","who":"chef"}}
+{"o":"quota","v":{"fiveHour":0.02,"resetsAt":"<time>","windows":[{"name":"five_hour","resetsAt":"<time>","utilization":0.02},{"name":"seven_day","resetsAt":"<time>","utilization":0.1}]}}
+{"o":"emit","v":{"id":"id-2","k":"act_done","ok":false,"output":{"lines":["No."],"total":1},"who":"chef"}}
+{"o":"spend","v":0.00153952}
+{"o":"context","v":{"used":41062}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"partial","v":{"text":"REFUSED","who":"chef"}}
+{"o":"context","v":{"used":41062}}
+{"o":"emit","v":{"k":"say","text":"REFUSED","who":"chef"}}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":5049,"ok":true,"text":"REFUSED"}}

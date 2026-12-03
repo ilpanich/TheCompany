@@ -1,0 +1,18 @@
+{"o":"init","v":{"commands":[],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"/tmp/cc-socks/18010.sock","version":"2.1.319"}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"spend","v":0.005512370000000001}
+{"o":"context","v":{"used":51459}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"context","v":{"used":51459}}
+{"o":"emit","v":{"detail":"sleep 120; echo finished","id":"id-2","k":"act","tool":"Bash","who":"chef"}}
+{"o":"quota","v":{"fiveHour":0.5,"resetsAt":"<time>","windows":[{"name":"five_hour","resetsAt":"<time>","utilization":0.5},{"name":"seven_day","resetsAt":"<time>","utilization":0.43}]}}
+{"o":"background","v":[{"description":"Sleep two minutes then echo finished","id":"id-3","kind":"shell"}]}
+{"o":"emit","v":{"id":"id-2","k":"act_done","ok":true,"output":{"lines":["Command running in background with ID: bgj07aynt. Output is being written to: /tmp/office-fixture/tasks/bgj07aynt.output. You will be notified when it completes. To check interim output, use Read on that file path."],"total":1},"who":"chef"}}
+{"o":"spend","v":0.00059385}
+{"o":"context","v":{"used":51848}}
+{"o":"emit","v":{"k":"say","text":"started","who":"chef"}}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":49445,"ok":true,"text":"started"}}
+{"o":"background","v":[]}

@@ -1,0 +1,24 @@
+{"o":"init","v":{"commands":["kit:new","kit:status","superpowers:brainstorming","compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"","version":"2.1.301"}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"spend","v":0.0041547}
+{"o":"context","v":{"used":35177}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"context","v":{"used":35177}}
+{"o":"emit","v":{"detail":"touch created-by-bureau.txt","id":"id-2","k":"act","tool":"Bash","who":"chef"}}
+{"o":"request","v":{"input":{"command":"touch created-by-bureau.txt","description":"Create empty file created-by-bureau.txt"},"requestId":"id-3","suggestions":[{"behavior":"allow","destination":"localSettings","rules":[{"ruleContent":"touch created-by-bureau.txt","toolName":"Bash"}],"type":"addRules"}],"tool":"Bash","who":"chef"}}
+{"o":"quota","v":{"fiveHour":0.02,"resetsAt":"<time>","windows":[{"name":"five_hour","resetsAt":"<time>","utilization":0.02},{"name":"seven_day","resetsAt":"<time>","utilization":0.1}]}}
+{"o":"emit","v":{"id":"id-2","k":"act_done","ok":true,"output":{"lines":["(Bash completed with no output)"],"total":1},"who":"chef"}}
+{"o":"partial","v":{"text":"Done. I","who":"chef"}}
+{"o":"partial","v":{"text":"Done. I created the","who":"chef"}}
+{"o":"partial","v":{"text":"Done. I created the empty file `created-by-","who":"chef"}}
+{"o":"partial","v":{"text":"Done. I created the empty file `created-by-bureau.txt` in","who":"chef"}}
+{"o":"partial","v":{"text":"Done. I created the empty file `created-by-bureau.txt` in the working","who":"chef"}}
+{"o":"partial","v":{"text":"Done. I created the empty file `created-by-bureau.txt` in the working directory with","who":"chef"}}
+{"o":"partial","v":{"text":"Done. I created the empty file `created-by-bureau.txt` in the working directory with `touch`.","who":"chef"}}
+{"o":"spend","v":0.0015324900000000003}
+{"o":"context","v":{"used":41068}}
+{"o":"emit","v":{"k":"say","text":"Done. I created the empty file `created-by-bureau.txt` in the working directory with `touch`.","who":"chef"}}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":4275,"ok":true,"text":"Done. I created the empty file `created-by-bureau.txt` in the working directory with `touch`."}}

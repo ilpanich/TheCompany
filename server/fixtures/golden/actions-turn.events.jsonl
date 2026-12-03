@@ -1,0 +1,6 @@
+{"detail":"printf 'ligne %s\n' 1 2 3 4 5 6 7","id":"id-1","k":"act","tool":"Bash","who":"chef"}
+{"id":"id-1","k":"act_done","ok":true,"output":{"lines":["ligne 1","ligne 2","ligne 3","ligne 4","ligne 5","ligne 6","ligne 7"],"total":7},"who":"chef"}
+{"detail":"/Users/me/shop/cart.js","id":"id-2","k":"act","tool":"Read","who":"chef"}
+{"id":"id-2","k":"act_done","ok":true,"output":{"lines":[],"read":true,"total":8},"who":"chef"}
+{"detail":"total","id":"id-3","k":"act","tool":"Grep","who":"chef"}
+{"id":"id-3","k":"act_done","ok":true,"output":{"lines":["cart.js:1:export function total(items) {","notes.md:1:Le panier calcule le total en multipliant le prix par la quantité.","notes.md:3:La fonction total() parcourt les articles et additionne leurs montants.","actions-raw.jsonl:16:[Omitted long matching line]","actions-raw.jsonl:22:[Omitted long matching line]","actions-raw.jsonl:25:[Omitted long matching line]","actions-raw.jsonl:26:[Omitted long matching line]"],"total":7},"who":"chef"}

@@ -1,0 +1,28 @@
+{"o":"spend","v":0.00999009}
+{"o":"context","v":{"used":76196}}
+{"o":"emit","v":{"detail":"tabs context mcp","id":"id-1","k":"act","tool":"mcp__claude-in-chrome__tabs_context_mcp","who":"chef"}}
+{"o":"spend","v":0.00098392}
+{"o":"context","v":{"used":77297}}
+{"o":"emit","v":{"detail":"tabs context mcp","id":"id-2","k":"act","tool":"mcp__claude-in-chrome__tabs_context_mcp","who":"chef"}}
+{"o":"emit","v":{"id":"id-2","k":"act_done","ok":true,"output":{"lines":["{\"availableTabs\":[{\"tabId\":1444589020,\"title\":\"New Tab\",\"url\":\"chrome://newtab/\"}],\"tabGroupId\":1876653978}","","","Tab Context:","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")"],"total":6},"who":"chef"}}
+{"o":"spend","v":0.00086461}
+{"o":"context","v":{"used":77740}}
+{"o":"emit","v":{"detail":"tabs create mcp","id":"id-3","k":"act","tool":"mcp__claude-in-chrome__tabs_create_mcp","who":"chef"}}
+{"o":"emit","v":{"id":"id-3","k":"act_done","ok":true,"output":{"lines":["Created new tab. Tab ID: 1444589021","","","Tab Context:","- Executed on tabId: 1444589021","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")","  • tabId 1444589021: \"\" (\"\")"],"total":8},"who":"chef"}}
+{"o":"spend","v":0.0008519100000000001}
+{"o":"context","v":{"used":78057}}
+{"o":"emit","v":{"detail":"navigate","id":"id-4","k":"act","tool":"mcp__claude-in-chrome__navigate","who":"chef"}}
+{"o":"chrome","v":{"title":"https://example.com/","url":"https://example.com/"}}
+{"o":"emit","v":{"id":"id-4","k":"act_done","ok":true,"output":{"lines":["Navigated to https://example.com/","","","Tab Context:","- Executed on tabId: 1444589021","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")","  • tabId 1444589021: \"https://example.com/\" (\"https://example.com/\")"],"total":8},"who":"chef"}}
+{"o":"spend","v":0.0008534300000000001}
+{"o":"context","v":{"used":78342}}
+{"o":"emit","v":{"detail":"computer","id":"id-5","k":"act","tool":"mcp__claude-in-chrome__computer","who":"chef"}}
+{"o":"chrome","v":{"picture":{"data":"/9j/4AAQSkZJRgABAQAASABIAAD/4QBARXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAACKADAAQAAAABAAAABAAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/+IB2ElDQ19QUk9GSUxFAAEBAAAByAAAAAAEMAAAbW50clJHQiBYWVogB+AAAQABAAAAAAAAYWNzcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJZGVzYwAAAPAAAAAkclhZWgAAARQAAAAUZ1hZWgAAASgAAAAUYlhZWgAAATwAAAAUd3RwdAAAAVAAAAAUclRSQwAAAWQAAAAoZ1RSQwAAAWQAAAAoYlRSQwAAAWQAAAAoY3BydAAAAYwAAAA8bWx1YwAAAAAAAAABAAAADGVuVVMAAAAIAAAAHABzAFIARwBCWFlaIAAAAAAAAG+iAAA49QAAA5BYWVogAAAAAAAAYpkAALeFAAAY2lhZWiAAAAAAAAAkoAAAD4QAALbPWFlaIAAAAAAAAPbWAAEAAAAA0y1wYXJhAAAAAAAEAAAAAmZmAADypwAADVkAABPQAAAKWwAAAAAAAAAAbWx1YwAAAAAAAAABAAAADGVuVVMAAAAgAAAAHABHAG8AbwBnAGwAZQAgAEkAbgBjAC4AIAAyADAAMQA2/8AAEQgABAAIAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAAgICAgICAwICAwUDAwMFBgUFBQUGCAYGBgYGCAoICAgICAgKCgoKCgoKCgwMDAwMDA4ODg4ODw8PDw8PDw8PD//bAEMBAgICBAQEBwQEBxALCQsQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEP/dAAQAAf/aAAwDAQACEQMRAD8A/FnTEjlkDbFVrXY6MqgHIkUDJ/Gu0/tG+/57N+dcbo/35/8AcT/0YtdJXa0c6P/Z","mediaType":"image/jpeg"},"title":"Example Domain","url":"https://example.com/"}}
+{"o":"emit","v":{"id":"id-5","k":"act_done","ok":true,"output":{"lines":["Successfully captured screenshot (1568x759, jpeg) - ID: ss_8407dzjgp","","","Tab Context:","- Executed on tabId: 1444589021","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")","  • tabId 1444589021: \"Example Domain\" (\"https://example.com/\")"],"total":8},"who":"chef"}}
+{"o":"spend","v":0.0011542800000000001}
+{"o":"context","v":{"used":80153}}
+{"o":"emit","v":{"detail":"tabs close mcp","id":"id-6","k":"act","tool":"mcp__claude-in-chrome__tabs_close_mcp","who":"chef"}}
+{"o":"context","v":{"used":80153}}
+{"o":"emit","v":{"detail":"tabs close mcp","id":"id-7","k":"act","tool":"mcp__claude-in-chrome__tabs_close_mcp","who":"chef"}}
+{"o":"emit","v":{"id":"id-6","k":"act_done","ok":true,"output":{"lines":["Closed tab 1444589021. 1 tab(s) remain.","","","Tab Context:","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")"],"total":6},"who":"chef"}}
+{"o":"emit","v":{"id":"id-7","k":"act_done","ok":true,"output":{"lines":["Closed tab 1444589020. Group is now empty (auto-removed).","","","Tab Context:","- Available tabs:"],"total":5},"who":"chef"}}

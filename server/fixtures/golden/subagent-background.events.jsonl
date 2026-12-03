@@ -1,0 +1,9 @@
+{"k":"init","model":"claude-haiku-5-5"}
+{"k":"think","who":"chef"}
+{"id":"id-2","k":"hire","name":"Bob","prompt":"Reply with the single word ok. Do not use any tool.","task":"Reply with ok","type":"general-purpose"}
+{"k":"say","text":"Le sous-agent tourne en arrière-plan. Je dirai « done » une fois sa notification de fin reçue.","who":"chef"}
+{"k":"say","text":"ok","who":"toolu_01XoChX6kX9cKzHZPRYVCWGe"}
+{"k":"report","text":"ok","who":"toolu_01XoChX6kX9cKzHZPRYVCWGe"}
+{"k":"leave","ms":1541,"ok":true,"tokens":23093,"tools":0,"who":"toolu_01XoChX6kX9cKzHZPRYVCWGe"}
+{"k":"init","model":"claude-haiku-5-5"}
+{"k":"say","text":"done","who":"chef"}

@@ -1,0 +1,13 @@
+{"detail":"tabs context mcp","id":"id-1","k":"act","tool":"mcp__claude-in-chrome__tabs_context_mcp","who":"chef"}
+{"detail":"tabs context mcp","id":"id-2","k":"act","tool":"mcp__claude-in-chrome__tabs_context_mcp","who":"chef"}
+{"id":"id-2","k":"act_done","ok":true,"output":{"lines":["{\"availableTabs\":[{\"tabId\":1444589020,\"title\":\"New Tab\",\"url\":\"chrome://newtab/\"}],\"tabGroupId\":1876653978}","","","Tab Context:","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")"],"total":6},"who":"chef"}
+{"detail":"tabs create mcp","id":"id-3","k":"act","tool":"mcp__claude-in-chrome__tabs_create_mcp","who":"chef"}
+{"id":"id-3","k":"act_done","ok":true,"output":{"lines":["Created new tab. Tab ID: 1444589021","","","Tab Context:","- Executed on tabId: 1444589021","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")","  • tabId 1444589021: \"\" (\"\")"],"total":8},"who":"chef"}
+{"detail":"navigate","id":"id-4","k":"act","tool":"mcp__claude-in-chrome__navigate","who":"chef"}
+{"id":"id-4","k":"act_done","ok":true,"output":{"lines":["Navigated to https://example.com/","","","Tab Context:","- Executed on tabId: 1444589021","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")","  • tabId 1444589021: \"https://example.com/\" (\"https://example.com/\")"],"total":8},"who":"chef"}
+{"detail":"computer","id":"id-5","k":"act","tool":"mcp__claude-in-chrome__computer","who":"chef"}
+{"id":"id-5","k":"act_done","ok":true,"output":{"lines":["Successfully captured screenshot (1568x759, jpeg) - ID: ss_8407dzjgp","","","Tab Context:","- Executed on tabId: 1444589021","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")","  • tabId 1444589021: \"Example Domain\" (\"https://example.com/\")"],"total":8},"who":"chef"}
+{"detail":"tabs close mcp","id":"id-6","k":"act","tool":"mcp__claude-in-chrome__tabs_close_mcp","who":"chef"}
+{"detail":"tabs close mcp","id":"id-7","k":"act","tool":"mcp__claude-in-chrome__tabs_close_mcp","who":"chef"}
+{"id":"id-6","k":"act_done","ok":true,"output":{"lines":["Closed tab 1444589021. 1 tab(s) remain.","","","Tab Context:","- Available tabs:","  • tabId 1444589020: \"New Tab\" (\"chrome://newtab/\")"],"total":6},"who":"chef"}
+{"id":"id-7","k":"act_done","ok":true,"output":{"lines":["Closed tab 1444589020. Group is now empty (auto-removed).","","","Tab Context:","- Available tabs:"],"total":5},"who":"chef"}

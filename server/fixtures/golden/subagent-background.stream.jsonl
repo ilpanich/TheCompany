@@ -1,0 +1,28 @@
+{"o":"init","v":{"commands":["compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"/tmp/cc-socks/46407.sock","version":""}}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"spend","v":0.005722070000000001}
+{"o":"context","v":{"used":39268}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"context","v":{"used":39268}}
+{"o":"emit","v":{"id":"id-2","k":"hire","name":"Bob","prompt":"Reply with the single word ok. Do not use any tool.","task":"Reply with ok","type":"general-purpose"}}
+{"o":"background","v":[]}
+{"o":"quota","v":{"fiveHour":0.03,"resetsAt":"<time>","windows":[{"name":"five_hour","resetsAt":"<time>","utilization":0.03},{"name":"seven_day","resetsAt":"<time>","utilization":0.43}]}}
+{"o":"spend","v":0.0005598}
+{"o":"context","v":{"used":40094}}
+{"o":"emit","v":{"k":"say","text":"Le sous-agent tourne en arrière-plan. Je dirai « done » une fois sa notification de fin reçue.","who":"chef"}}
+{"o":"spend","v":0.0028880750000000004}
+{"o":"emit","v":{"k":"say","text":"ok","who":"toolu_01XoChX6kX9cKzHZPRYVCWGe"}}
+{"o":"emit","v":{"k":"report","text":"ok","who":"toolu_01XoChX6kX9cKzHZPRYVCWGe"}}
+{"o":"emit","v":{"k":"leave","ms":1541,"ok":true,"tokens":23093,"tools":0,"who":"toolu_01XoChX6kX9cKzHZPRYVCWGe"}}
+{"o":"background","v":[]}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":4419,"ok":true,"text":"Le sous-agent tourne en arrière-plan. Je dirai « done » une fois sa notification de fin reçue."}}
+{"o":"init","v":{"commands":["compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"/tmp/cc-socks/46407.sock","version":""}}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"spend","v":0.000516}
+{"o":"context","v":{"used":40663}}
+{"o":"emit","v":{"k":"say","text":"done","who":"chef"}}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":1622,"ok":true,"text":"done"}}

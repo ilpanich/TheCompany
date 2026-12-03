@@ -1,0 +1,22 @@
+{"o":"init","v":{"commands":["compact"],"conversationId":"id-1","model":"claude-haiku-5-5","socket":"","version":""}}
+{"o":"emit","v":{"k":"init","model":"claude-haiku-5-5"}}
+{"o":"spend","v":0.005228600000000001}
+{"o":"context","v":{"used":39283}}
+{"o":"emit","v":{"k":"think","who":"chef"}}
+{"o":"context","v":{"used":39283}}
+{"o":"emit","v":{"id":"id-2","k":"hire","name":"Bob","prompt":"Before using any tool, write the sentence: I will list the folder now. Then run the Bash command: ls | wc -l. Then report the number.","task":"Count files","type":"general-purpose"}}
+{"o":"quota","v":{"fiveHour":0.07,"resetsAt":"<time>","windows":[{"name":"five_hour","resetsAt":"<time>","utilization":0.07},{"name":"seven_day","resetsAt":"<time>","utilization":0.35}]}}
+{"o":"spend","v":0.0021815149999999998}
+{"o":"emit","v":{"k":"think","who":"toolu_01MWpLFovyxfk3GDNCiFkgs1"}}
+{"o":"emit","v":{"k":"say","text":"I will list the folder now.","who":"toolu_01MWpLFovyxfk3GDNCiFkgs1"}}
+{"o":"emit","v":{"detail":"ls | wc -l","id":"id-3","k":"act","tool":"Bash","who":"toolu_01MWpLFovyxfk3GDNCiFkgs1"}}
+{"o":"emit","v":{"id":"id-3","k":"act_done","ok":true,"output":{"lines":["       4"],"total":1},"who":"toolu_01MWpLFovyxfk3GDNCiFkgs1"}}
+{"o":"spend","v":0.0012348}
+{"o":"emit","v":{"k":"report","text":"I will list the folder now.\n\nRan `ls | wc -l` in the working directory (/work/out Result: 4 entries.","who":"toolu_01MWpLFovyxfk3GDNCiFkgs1"}}
+{"o":"emit","v":{"k":"leave","ms":6466,"ok":true,"tokens":32774,"tools":2,"who":"toolu_01MWpLFovyxfk3GDNCiFkgs1"}}
+{"o":"spend","v":0.00060675}
+{"o":"context","v":{"used":40340}}
+{"o":"emit","v":{"k":"say","text":"ok","who":"chef"}}
+{"o":"context","v":{"max":1000000}}
+{"o":"fastMode","v":"sdk_opt_in_required"}
+{"o":"result","v":{"ms":11417,"ok":true,"text":"ok"}}

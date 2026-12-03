@@ -1,0 +1,12 @@
+{"o":"spend","v":0.00786529}
+{"o":"context","v":{"used":63235}}
+{"o":"emit","v":{"detail":"printf 'ligne %s\n' 1 2 3 4 5 6 7","id":"id-1","k":"act","tool":"Bash","who":"chef"}}
+{"o":"emit","v":{"id":"id-1","k":"act_done","ok":true,"output":{"lines":["ligne 1","ligne 2","ligne 3","ligne 4","ligne 5","ligne 6","ligne 7"],"total":7},"who":"chef"}}
+{"o":"spend","v":0.00237521}
+{"o":"context","v":{"used":71921}}
+{"o":"emit","v":{"detail":"/Users/me/shop/cart.js","id":"id-2","k":"act","tool":"Read","who":"chef"}}
+{"o":"emit","v":{"id":"id-2","k":"act_done","ok":true,"output":{"lines":[],"read":true,"total":8},"who":"chef"}}
+{"o":"spend","v":0.00077302}
+{"o":"context","v":{"used":72149}}
+{"o":"emit","v":{"detail":"total","id":"id-3","k":"act","tool":"Grep","who":"chef"}}
+{"o":"emit","v":{"id":"id-3","k":"act_done","ok":true,"output":{"lines":["cart.js:1:export function total(items) {","notes.md:1:Le panier calcule le total en multipliant le prix par la quantité.","notes.md:3:La fonction total() parcourt les articles et additionne leurs montants.","actions-raw.jsonl:16:[Omitted long matching line]","actions-raw.jsonl:22:[Omitted long matching line]","actions-raw.jsonl:25:[Omitted long matching line]","actions-raw.jsonl:26:[Omitted long matching line]"],"total":7},"who":"chef"}}

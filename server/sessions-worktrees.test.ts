@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { OfficeEvent, ServerMessage, SessionInfo } from '../shared/protocol.ts';
-import { desktopDataFolder } from './claude-desktop.ts';
 import type { LaunchOptions, ProcessFactory, ProcessHandle, ProcessHandlers } from './claude-process.ts';
 import type { Config } from './config.ts';
 import { projectFolder } from './conversations.ts';
@@ -631,7 +630,6 @@ describe('a Claude Desktop conversation, in a worktree of the folder', () => {
     assert.equal(session.cwd, desktop);
     assert.equal(session.worktree?.branch, 'claude/fix-login');
     assert.equal(session.worktree?.base, 'main');
-    assert.equal(session.worktree?.borrowed, true);
     assert.equal(session.worktree?.status?.ahead, 1);
     assert.notEqual(session.name, 'Réparer le login', 'Desktop\'s title is not a name');
     assert.equal(processes[0].launch.cwd, desktop);
@@ -669,40 +667,6 @@ describe('a Claude Desktop conversation, in a worktree of the folder', () => {
     await manager.shutdown();
   });
 
-  it('merges back into the branch its Desktop session started from, whatever the main checkout is on', async () => {
-    const repo = repository();
-    git(repo, 'branch', 'dev');
-    const desktop = path.join(repo, '.claude', 'worktrees', 'fix-login');
-    git(repo, 'worktree', 'add', '-q', '-b', 'claude/fix-login', desktop, 'dev');
-    desktopTranscript(desktop, 'claude/fix-login');
-    const record = (id: string, sourceBranch: string) => JSON.stringify({ sessionId: `local_${id}`, cliSessionId: id, cwd: desktop, sourceBranch, branch: 'claude/fix-login' });
-    const records = path.join(desktopDataFolder(home), 'claude-code-sessions', 'account', 'org');
-    write(path.join(records, 'local_other.json'), record('00000000-0000-4000-8000-000000000000', 'main'));
-    write(path.join(records, 'local_this.json'), record(C, 'dev'));
-    const { manager, processes, find } = setup();
-    await manager.init();
-    await manager.create({ cwd: repo, resumeId: C, text: 'On continue' });
-    await until(() => find(C).worktree?.status !== undefined && processes.length === 1, 'the worktree');
-    assert.equal(find(C).worktree?.base, 'dev');
-    rmSync(desktopDataFolder(home), { recursive: true, force: true });
-    await manager.shutdown();
-  });
-
-  it('lists a conversation whose Desktop session is archived as archived, and only that one', async () => {
-    const repo = repository();
-    const desktop = path.join(repo, '.claude', 'worktrees', 'fix-login');
-    desktopTranscript(desktop, 'claude/fix-login');
-    const records = path.join(desktopDataFolder(home), 'claude-code-sessions', 'account', 'org');
-    const { manager } = setup();
-    await manager.init();
-    assert.equal((await manager.conversations(repo)).find((conversation) => conversation.id === C)?.archived, undefined);
-    write(path.join(records, 'local_other.json'), JSON.stringify({ cliSessionId: '00000000-0000-4000-8000-000000000000', isArchived: true }));
-    write(path.join(records, 'local_this.json'), JSON.stringify({ cliSessionId: C, isArchived: true }));
-    assert.equal((await manager.conversations(repo)).find((conversation) => conversation.id === C)?.archived, true);
-    rmSync(desktopDataFolder(home), { recursive: true, force: true });
-    await manager.shutdown();
-  });
-
   it('its worktree gone, it goes on on its branch in a folder made again', async () => {
     const repo = repository();
     const desktop = path.join(repo, '.claude', 'worktrees', 'fix-login');
@@ -716,7 +680,6 @@ describe('a Claude Desktop conversation, in a worktree of the folder', () => {
     await until(() => find(C).worktree?.status !== undefined && processes.length === 1, 'the worktree');
     const worktree = find(C).worktree!;
     assert.equal(worktree.branch, 'claude/fix-login');
-    assert.equal(worktree.borrowed, undefined);
     assert.ok(existsSync(path.join(worktree.root, 'login.ts')));
     assert.ok(existsSync(path.join(projectFolder(find(C).cwd, home), `${C}.jsonl`)), 'its conversation is where --resume looks');
     await manager.shutdown();

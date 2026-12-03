@@ -23,7 +23,6 @@ import type { AccountsBrowser, Aside, BranchRow, CleanedBranch, FolderCode, Fold
 import type { AsideRunner } from './aside.ts';
 import type { Tagger } from './auto-tag.ts';
 import type { CatalogProbe, LaunchOptions, ProcessFactory } from './claude-process.ts';
-import { desktopArchived, desktopSourceBranch } from './claude-desktop.ts';
 import type { Config } from './config.ts';
 import { importConversation, lastContextUse, lastExchanges, lastName, listConversations, searchConversations, worktreeTranscript } from './conversations.ts';
 import { st } from './i18n/index.ts';
@@ -546,13 +545,10 @@ export class SessionManager {
     const cwd = resolveAllowedDirectory(directory, this.roots());
     if (!cwd) throw new Error(st.sessions.outsideRoots);
     const open = new Set([...this.sessions.values()].map((session) => session.conversationId));
-    const [found, archived] = await Promise.all([
-      query ? searchConversations(cwd, query, open, this.deps.home, this.conversationTags.all()) : listConversations(cwd, open, this.deps.home),
-      desktopArchived(this.deps.home).catch(() => new Set<string>()),
-    ]);
+    const found = query ? await searchConversations(cwd, query, open, this.deps.home, this.conversationTags.all()) : await listConversations(cwd, open, this.deps.home);
     return found.map((conversation) => {
       const tags = this.conversationTags.get(conversation.id);
-      return { ...conversation, ...(tags ? { tags } : {}), ...(archived.has(conversation.id) ? { archived: true } : {}) };
+      return { ...conversation, ...(tags ? { tags } : {}) };
     });
   }
 
@@ -738,9 +734,6 @@ export class SessionManager {
     // Claude Desktop's goes on in its worktree, or on its branch in a folder made again; else in the main folder, its
     // transcripts copied where --resume looks for them
     const borrowed = resumeId && borrowedFrom && repo && !kept ? await borrowedPlace(repo.root, borrowedFrom, resumeId, this.deps.home).catch(() => null) : null;
-    // it merges back into the branch its Desktop session started from (dev, say), when that one is still there
-    const source = resumeId && borrowed && repo ? await desktopSourceBranch(resumeId, this.deps.home).catch(() => '') : '';
-    const desktopBase = source && repo?.branches.includes(source) ? source : undefined;
     if (resumeId && borrowedFrom && !borrowed?.root) {
       await importConversation(cwd, resumeId, this.deps.home).catch((error) => this.deps.log(`cannot copy the conversation ${resumeId}`, error));
     }
@@ -757,8 +750,8 @@ export class SessionManager {
     // Remote Control needs the process, which waits for the worktree
     const remote = () => (started.remote ? this.remoteOn(session) : this.remoteByDefault(session));
     if (kept && repo) void this.reviveWorktree(info.id, repo, kept.branch, kept.note.base).then(remote);
-    else if (borrowed?.root && repo) void this.borrowWorktree(info.id, repo, borrowed.root, borrowed.branch, desktopBase).then(remote);
-    else if (borrowed && repo) void this.reviveWorktree(info.id, repo, borrowed.branch, desktopBase).then(remote);
+    else if (borrowed?.root && repo) void this.borrowWorktree(info.id, repo, borrowed.root, borrowed.branch, undefined).then(remote);
+    else if (borrowed && repo) void this.reviveWorktree(info.id, repo, borrowed.branch, undefined).then(remote);
     else if (options.isolate) void this.prepareWorktree(info.id, cwd, repo, options.isolate.base, options.text ?? '').then(remote);
     else remote();
     return session.snapshot();
@@ -863,7 +856,7 @@ export class SessionManager {
       return;
     }
     if (copied.failed) session.announce({ k: 'note', text: st.worktree.notCopied(session.snapshot().name) });
-    const worktree: WorktreeInfo = { branch, base, root, mainRoot: repo.root, home, canPr: await canOpenPullRequest(repo.root).catch(() => false), ...(borrowed ? { borrowed: true as const } : {}) };
+    const worktree: WorktreeInfo = { branch, base, root, mainRoot: repo.root, home, canPr: await canOpenPullRequest(repo.root).catch(() => false) };
     const inside = path.join(root, repo.sub);
     const cwd = existsSync(inside) ? inside : root;
     // the user agreed to what the main folder runs (trust.ts), not to hooks, MCP servers or settings only the branch has
@@ -1426,7 +1419,6 @@ function parseWorktree(raw: unknown): WorktreeInfo | undefined {
   const problem = merge && isJson(merge.problem) && MERGE_PROBLEMS.has(asString(merge.problem.kind)) ? merge.problem as MergeProblem : { kind: 'stopped' as const };
   return {
     branch, base, root, mainRoot, home, ...(status ? { status } : {}), ...(raw.canPr === true ? { canPr: true } : {}),
-    ...(raw.borrowed === true ? { borrowed: true } : {}),
     ...(merge ? { merge: { step: 'failed' as const, problem: merge.step === 'failed' ? problem : { kind: 'stopped' as const }, ...thenOff } } : {}),
   };
 }

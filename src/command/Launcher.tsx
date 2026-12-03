@@ -13,7 +13,7 @@ import { AttachButton, AttachmentStrip, DropOverlay } from './Attachments.tsx';
 import { CommandField, useMentionable } from './CommandField.tsx';
 import { t } from '../i18n/index.ts';
 import { useAttachments } from './useAttachments.ts';
-import { BranchIcon, CleanIcon, CloseIcon, KeepIcon, SendIcon, TagIcon } from './Icons.tsx';
+import { BranchIcon, CleanIcon, CloseIcon, SendIcon, TagIcon } from './Icons.tsx';
 import { sessionTagHues } from '../design/tag-colors.ts';
 import { FolderPicker } from './FolderPicker.tsx';
 import { Snippet } from './Snippet.tsx';
@@ -180,7 +180,6 @@ export function Launcher({ onClose, replacing }: { onClose?: () => void; replaci
                           <span className="cp-resume__title">{conversation.title}</span>
                           <span className="cp-resume__when">
                             {conversation.tags && <ResumeTags tags={conversation.tags} />}
-                            {conversation.archived && <span className="cp-tag cp-resume__archived" title={words.archivedTitle}><KeepIcon />{words.archived}</span>}
                             {formatAgo(Date.now() - conversation.updatedAt)}
                           </span>
                           {conversation.match ? <span className="cp-resume__preview"><Snippet {...conversation.match} /></span>

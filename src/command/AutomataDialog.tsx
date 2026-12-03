@@ -16,7 +16,7 @@ import { Copyable } from './Copyable.tsx';
 import { Feed } from './Feed.tsx';
 import { FolderPicker } from './FolderPicker.tsx';
 import {
-  AutomatonIcon, BrandIcon, ChevronDownIcon, ClockIcon, CostIcon, FileCodeIcon, FolderIcon, GlobeIcon, InstructionsOffIcon, KeyIcon, LinkIcon, MemoryOffIcon, MessageIcon, PauseIcon, PhoneIcon, PlanIcon, PlayIcon,
+  AutomatonIcon, ChevronDownIcon, ClockIcon, CostIcon, FileCodeIcon, FolderIcon, GlobeIcon, InstructionsOffIcon, KeyIcon, LinkIcon, MemoryOffIcon, MessageIcon, PauseIcon, PhoneIcon, PlanIcon, PlayIcon,
   PluginOffIcon, PlusIcon, PowerIcon, RemoveIcon, RulesIcon, ServerOffIcon, SparklesIcon, StopIcon, TagIcon, TimerIcon, TuneIcon, WebhookIcon,
 } from './Icons.tsx';
 import { Modal } from './Modal.tsx';
@@ -365,27 +365,6 @@ function TriggerPage({ trigger, close }: { trigger: Trigger | null; close: () =>
         <section className="cp-prefs__group" aria-label={words.groups.options}>
           <h4 className="cp-prefs__group-title">{words.groups.options}</h4>
           <div className="cp-prefs__card">
-            {triggers.messengers.length > 0 && (
-              <>
-                <Row id="trigger-messengers" wide icon={<MessageIcon />} title={fields.messengers} hint={fields.messengersHint}>
-                  <div className="cp-trigger__presets">
-                    {triggers.messengers.map((bot) => {
-                      const on = draft.messengers.includes(bot.id);
-                      return (
-                        <button key={bot.id} type="button" className="cp-button" data-size="small" aria-pressed={on} onClick={() => change({ messengers: on ? draft.messengers.filter((id) => id !== bot.id) : [...draft.messengers, bot.id] })}>
-                          <BrandIcon brand={bot.kind} />{bot.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </Row>
-                {draft.messengers.length > 0 && (
-                  <Row id="trigger-notify-done" icon={<MessageIcon />} title={fields.notifyDone} hint={fields.notifyDoneHint}>
-                    <Switch checked={draft.notifyDone} label={fields.notifyDone} onChange={(notifyDone) => change({ notifyDone })} />
-                  </Row>
-                )}
-              </>
-            )}
             <Row id="trigger-remote" icon={<PhoneIcon />} title={fields.remote} hint={fields.remoteHint}>
               <Switch checked={draft.remote} label={fields.remote} onChange={(remote) => change({ remote })} />
             </Row>

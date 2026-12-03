@@ -7,7 +7,6 @@ import type { ModInfo, ModSettings } from '../../shared/mods.ts';
 import { heardModEnv, heardModStore } from './mods.ts';
 import { heardPaths } from './path-mentions.ts';
 import type { KeysState, SecretEntry, VaultScope } from '../../shared/secrets.ts';
-import type { MessengerInput } from '../../shared/messengers.ts';
 import { create } from 'zustand';
 import { floatsOutOfSight } from './browser.ts';
 import { browserId, type BrowserState } from '../../shared/browser.ts';
@@ -385,9 +384,6 @@ export interface CommandPostState {
   /** `test`: in plan mode, nothing changed; `body`: posing as a webhook's */
   runTrigger: (id: string, run?: { test?: boolean; body?: string }) => void;
   cancelTriggerRun: (id: string) => void;
-  /** adds a chat bot (null) or changes one; false when it could not leave */
-  saveMessenger: (id: string | null, messenger: MessengerInput) => boolean;
-  deleteMessenger: (id: string) => void;
   /** keys a trigger hands each of its runs, added or replaced by name; false when they could not leave */
   setTriggerKeys: (id: string, entries: SecretEntry[]) => boolean;
   forgetTriggerKey: (id: string, name: string) => void;
@@ -1087,8 +1083,6 @@ export const useSessions = create<CommandPostState>((set, get) => ({
   deleteTrigger: (id) => get().send({ t: 'deleteTrigger', id }),
   runTrigger: (id, run) => get().send({ t: 'runTrigger', id, ...run }),
   cancelTriggerRun: (id) => get().send({ t: 'cancelTriggerRun', id }),
-  saveMessenger: (id, messenger) => get().send({ t: 'saveMessenger', ...(id ? { id } : {}), messenger }),
-  deleteMessenger: (id) => get().send({ t: 'deleteMessenger', id }),
   setTriggerKeys: (id, entries) => get().send({ t: 'triggerKeys', id, entries }),
   forgetTriggerKey: (id, name) => get().send({ t: 'forgetTriggerKey', id, name }),
   askAgentRoles: (cwd) => get().send({ t: 'agentRoles', cwd }),

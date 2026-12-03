@@ -9,7 +9,7 @@ const LANGUAGE_CLASS = 'language-';
  * Colours the code blocks that name their language, once the highlighter and that language have loaded. A block
  * replaced in the meantime (the message still streaming) is left alone: the next render colours its successor.
  */
-function highlightBlocks(root: HTMLElement) {
+export function highlightBlocks(root: HTMLElement) {
   const blocks = [...root.querySelectorAll<HTMLElement>(`pre > code[class^="${LANGUAGE_CLASS}"]`)];
   if (blocks.length === 0) return;
   void import('../lib/highlight.ts').then(({ highlighted }) => {

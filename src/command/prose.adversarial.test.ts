@@ -117,12 +117,12 @@ describe('Prose, the highlightBlocks innerHTML sink', () => {
   });
 
   it('leaves a block alone once it was replaced or its text changed (the message still streaming)', async () => {
-    let text = 'const a = 1;';
+    // the block's text changes between the highlighter reading it and the highlighted HTML coming back
+    let reads = 0;
     const gone = fakeBlock('javascript', 'const a = 1;', { connected: false });
-    const changed = fakeBlock('javascript', 'const a = 1;', { text: () => text });
+    const changed = fakeBlock('javascript', 'const a = 1;', { text: () => (reads++ === 0 ? 'const a = 1;' : 'const a = 2;') });
     const kept = fakeBlock('javascript', 'const a = 1;');
     prose.highlightBlocks(rootOf([gone.block, changed.block, kept.block]));
-    text = 'const a = 2;';
     await until(() => kept.assigned.length > 0);
     assert.equal(kept.assigned.length, 1);
     assert.equal(gone.assigned.length, 0);

@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Tauri Shell and Graphics Gate
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-12-03T20:33:18.711Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-12-03T20:37:54.189Z"
 last_activity: 2026-12-03
 last_activity_desc: Phase 01 execution started
-state_head: f7b561267bdfcf640295538df6392a8c1dc2b054
+state_head: cc1ac00b276a74ae4a4caaf36d085ca8d0fb9dfe
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 42
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-03)
 ## Current Position
 
 Phase: 01 (Tauri Shell and Graphics Gate) — EXECUTING
-Plan: 3 of 42
+Plan: 4 of 42
 Status: Ready to execute
 Last activity: 2026-12-03 — Phase 01 execution started
 
@@ -58,6 +58,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P02 | 25 min | 3 tasks | 3 files |
 | Phase 01 P01 | 10 min | 2 tasks | 14 files |
+| Phase 01 P03 | 25 min | 2 tasks | 40 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,8 @@ Recent decisions affecting current work:
 - [Phase 01]: CLI contract: upstream-verified range 2.1.301-2.1.329; dev box 2.1.335 treated as unverified
 - [Phase 01]: 01-01: shell trusts only the child's own JSON ready line before navigating to /pair; the secret is read from the 0600 file, never placed in args, env or shell.log
 - [Phase 01]: 01-01: the process group is killed only if the Node child outlives the 12 s grace after its stdin closed; webview WEBKIT_/GDK_/__NV_ env stays out of the child; src-tauri/gen/ is gitignored
+- [Phase 01]: 01-03: stream golden holds every normalizer envelope including emit; events golden is its emit lines; one placeholder map per fixture shared by both files
+- [Phase 01]: 01-03: canonicalJson is hand-written (JS reorders integer-like keys), null stays null under time keys, goldens always made with the English server dictionary
 
 ### Pending Todos
 
@@ -98,6 +101,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-03T20:33:18.678Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-12-03T20:37:54.155Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None

@@ -3,6 +3,7 @@
 //! Colour rule (CLAUDE.md): colour literals live only under `src/design/`. The window background is therefore read
 //! from `--color-bg` in the design tokens, embedded at compile time, and never written down in Rust or JSON.
 
+mod navigation;
 mod node;
 
 use std::fs::{self, File, OpenOptions};
